@@ -5,7 +5,7 @@ import { Pencil, Plus, Printer, Ruler, ShoppingCart } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
-import { MEASURE_KEYS, RELATION, date, measureLabel, phone } from '../lib/format';
+import { RELATION, date, phone } from '../lib/format';
 import { Empty, Input, Loading, PageHead, SearchBox, Select, openPrint, useToast } from '../ui';
 import { openMeasure, type Measurement } from '../measure';
 
@@ -124,14 +124,14 @@ export function TakeMeasurements() {
   );
 }
 
-/** مقاسات العملاء: everyone's latest measurements, ready to print. */
+/** مقاسات العملاء: everyone who has been measured, with when; the measurements themselves are on the Measurements page (Edit) and the print. */
 export function MeasurementsList() {
   const [q, setQ] = useState('');
   const { can } = useAuth();
   const list = useQuery({ queryKey: ['measurements', q], queryFn: () => api<any[]>(`/measurements${q ? `?q=${encodeURIComponent(q)}` : ''}`) });
   return (
     <div className="stack lg">
-      <PageHead title={t('Customer measurements', 'مقاسات العملاء')} sub={t('The latest measurements of each person, in cm.', 'آخر مقاسات لكل شخص، بالسنتيمتر.')}>
+      <PageHead title={t('Customer measurements', 'مقاسات العملاء')} sub={t('Everyone who has been measured. Open a person to see or change their measurements, or print them.', 'كل من أُخذت مقاساته. افتح الشخص لعرض مقاساته أو تعديلها، أو اطبعها.')}>
         <SearchBox value={q} onChange={setQ} placeholder={t('Mobile or name', 'الجوال أو الاسم')} />
       </PageHead>
       <div className="card table-wrap">
@@ -141,7 +141,6 @@ export function MeasurementsList() {
               <tr>
                 <th>{t('Person', 'الشخص')}</th>
                 <th>{t('Customer', 'العميل')}</th>
-                {MEASURE_KEYS.map((k) => <th key={k} className="right">{measureLabel(k)}</th>)}
                 <th>{t('Taken', 'التاريخ')}</th>
                 <th><span className="sr-only">{t('Actions', 'إجراءات')}</span></th>
               </tr>
@@ -151,9 +150,9 @@ export function MeasurementsList() {
                 <tr key={m.member_id}>
                   <td className="strong">{m.member_name}<div className="small muted">{RELATION[m.relation]}</div></td>
                   <td><Link to={`/customers/${m.customer_id}`}>{m.customer_name}</Link><div className="small muted num">{phone(m.phone)}</div></td>
-                  {MEASURE_KEYS.map((k) => <td key={k} className="right num">{Number(m[k])}</td>)}
                   <td className="small">{date(m.taken_at)}<div className="muted">{m.tailor_name}</div></td>
                   <td className="right" style={{ whiteSpace: 'nowrap' }}>
+                    {can('workshop', 'pos') ? <button className="btn sm ghost" data-testid={`open-measure-${m.member_name}`} aria-label={t('Measurements', 'المقاسات')} title={t('Measurements', 'المقاسات')} onClick={() => openMeasure(m.member_id)}><Ruler size={15} /></button> : null}
                     {can('workshop', 'pos') ? <button className="btn sm ghost" data-testid={`edit-measure-${m.member_name}`} aria-label={t('Edit', 'تعديل')} title={t('Edit', 'تعديل')} onClick={() => openMeasure(m.member_id, true)}><Pencil size={15} /></button> : null}
                     <button className="btn sm ghost" aria-label={t('Print', 'طباعة')} onClick={() => openPrint(`measure/${m.member_id}`)}><Printer size={15} /></button>
                   </td>

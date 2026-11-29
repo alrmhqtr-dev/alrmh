@@ -506,6 +506,8 @@ def workshop(browser, lang):
 
     # Editing measurements from the customer measurements page
     page.goto(ADMIN + f"/tailor/measurements"); page.wait_for_selector(f'[data-testid="edit-measure-Board {lang}"]', timeout=15000)
+    check(f"{tag} the customer measurements list says who was measured and when, without the measurements themselves",
+          page.locator('table tbody td.right.num').count() == 0 and page.locator('table thead th').count() == 4 and page.locator(f'[data-testid="open-measure-Board {lang}"]').count() == 1)
     with page.context.expect_page() as tab_info:
         page.click(f'[data-testid="edit-measure-Board {lang}"]')
     tab = tab_info.value
