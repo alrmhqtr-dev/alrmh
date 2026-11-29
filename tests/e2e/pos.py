@@ -169,42 +169,42 @@ def counter(browser, lang, email, password):
     page.click('[data-testid="pos-tab-thobes"]')
     page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
     check(f"{tag} the thobe page is the customer (with a Measurements button) and the cloth: no measurements, styles or preview",
-          page.locator('[data-testid="thobe-m-chest_cm"]').count() == 0 and page.locator('[data-testid="thobe-measurements"]').count() == 1
+          page.locator('[data-testid="m-chest_cm"]').count() == 0 and page.locator('[data-testid="thobe-measurements"]').count() == 1
           and page.locator('[data-testid="thobe-styles"]').count() == 0 and page.locator('[data-testid="thobe-preview"]').count() == 0
           and not page.locator('[data-testid="pay"]').is_visible())
     page.select_option('[data-testid="thobe-fabric"]', index=1)
     add_off = page.locator('[data-testid="thobe-add"]').is_disabled()
     # Measurements, every collar, cuff and detail with a remarks box, and the preview: their own screen.
-    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="thobe-measure"]', timeout=15000)
+    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="thobe-measure"] [data-testid="measure-styles"]', timeout=15000)
     n_opts = page.locator('[data-testid="thobe-measure"] [data-testid="thobe-styles"] textarea').count()
     check(f"{tag} the Measurements screen has the measurements, every style option with its own remarks box (nothing to choose) and the preview",
           n_opts == 9 and page.locator('.style-tile').count() == 0 and page.locator('[data-testid="thobe-measure"] [data-testid="thobe-preview"]').count() == 1, n_opts)
     pv = page.locator('[data-testid="thobe-measure"] [data-testid="thobe-preview"]').bounding_box()
-    st = page.locator('[data-testid="thobe-m-styles"]').bounding_box()
+    st = page.locator('[data-testid="measure-styles"]').bounding_box()
     check(f"{tag} on the Measurements screen the collar, cuff and details sit under the preview, and the notes are in a box of their own",
-          st["y"] >= pv["y"] + pv["height"] - 1 and abs(st["x"] - pv["x"]) < 30 and page.locator('[data-testid="thobe-m-notes"]').count() == 1, f"{pv} {st}")
+          st["y"] >= pv["y"] + pv["height"] - 1 and abs(st["x"] - pv["x"]) < 30 and page.locator('[data-testid="measure-notes"]').count() == 1, f"{pv} {st}")
     page.fill('[data-testid="style-note-collar-wide-collar"]', "Collar a little higher")
     page.fill('[data-testid="style-note-cuff-double"]', "Cufflinks provided")
     page.fill('[data-testid="style-note-detail-pocket"]', "Left side")
     page.fill('[data-testid="style-note-detail-pen"]', "Pen slot inside")
     for k, v in {"length_cm": 148, "shoulder_cm": 46, "chest_cm": 108, "waist_cm": 97, "sleeve_cm": 60, "neck_cm": 40, "cuff_cm": 24}.items():
-        page.fill(f'[data-testid="thobe-m-{k}"]', str(v))
+        page.fill(f'[data-testid="m-{k}"]', str(v))
     prev = page.locator('[data-testid="thobe-preview"]')
     live = prev.locator('[data-testid="preview-waist_cm"]').text_content()
-    page.fill('[data-testid="thobe-m-waist_cm"]', "98")
+    page.fill('[data-testid="m-waist_cm"]', "98")
     page.screenshot(path=f"{SHOTS}/pos-thobe-measure-{lang}.png", full_page=True)
     check(f"{tag} the measurements screen has the preview: marked as they're typed, with the collar, cuff and pocket written up",
           live == "97" and prev.locator('[data-testid="preview-waist_cm"]').text_content() == "98" and prev.locator('[data-testid="preview-chest_cm"]').text_content() == "108"
           and all(prev.locator(f'[data-testid="preview-{x}"]').count() == 1 for x in ("collar", "cuff", "pocket")))
     with page.expect_popup(timeout=15000) as pop:
-        page.click('[data-testid="thobe-m-print"]')
+        page.click('[data-testid="measure-print"]')
     msheet = pop.value; msheet.wait_for_selector('[data-testid="order-sheet"]', timeout=15000); msheet.wait_for_timeout(800)
     mtext = msheet.locator('[data-testid="order-sheet"]').inner_text()
-    check(f"{tag} the Measurements screen prints the A4 thobe sheet as it is on screen, before it's in the sale",
-          msheet.locator('[data-testid="preview-waist_cm"]').first.text_content() == "98" and "Pen slot inside" in msheet.locator('[data-testid="sheet-detail-pen"]').inner_text()
+    check(f"{tag} the Measurements page prints the A4 sheet as it is on screen (measurements and remarks), before anything is saved",
+          msheet.locator('[data-testid="preview-waist_cm"]').first.text_content() == "98" and all(msheet.locator(f'[data-testid="preview-{x}"]').count() >= 1 for x in ("collar", "cuff", "pocket")) and "Pen slot inside" in msheet.locator('[data-testid="sheet-detail-pen"]').inner_text()
           and msheet.locator('[data-testid="sheet-options"] .sheet-option').count() == 9 and "QAR" not in mtext, mtext[:150])
     msheet.close()
-    page.click('[data-testid="thobe-m-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(800)
+    page.click('[data-testid="measure-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(800)
     saved = sql(f"select count(*) || ':' || max(waist_cm)::float from measurements m join family_members f on f.id = m.member_id join customers c on c.id = f.customer_id where c.phone = '+974{phone}'")
     saved_styles = sql(f"select f.style_notes->>'detail:pen' from family_members f join customers c on c.id = f.customer_id where c.phone = '+974{phone}'")
     check(f"{tag} saving on the Measurements screen keeps the collar, cuff and detail remarks with the measurements", saved_styles == "Pen slot inside", saved_styles)
@@ -430,34 +430,67 @@ def workshop(browser, lang):
     page.fill('[data-testid="start-search"]', mob); page.click(f'[data-testid="start-pick-+974{mob}"]')
     page.wait_for_selector('[data-testid="pos-tab-thobes"]', timeout=15000); page.click('[data-testid="pos-tab-thobes"]')
     page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
-    on_desk = page.locator('[data-testid="thobe-m-chest_cm"]').count() + page.locator('[data-testid="thobe-m-view"]').count()
-    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="thobe-measure"]', timeout=15000)
-    viewed = page.locator('[data-testid="thobe-m-view-chest_cm"]').inner_text()
-    inputs = page.locator('[data-testid="thobe-m-chest_cm"]').count()
+    on_desk = page.locator('[data-testid="m-chest_cm"]').count() + page.locator('[data-testid="thobe-preview"]').count()
+    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="thobe-measure"] [data-testid="measure-screen"]', timeout=15000)
+    viewed = page.input_value('[data-testid="m-chest_cm"]')
     page.screenshot(path=f"{SHOTS}/pos-thobe-existing-view-{lang}.png", full_page=True)
-    check(f"{tag} an existing customer's measurements open from the Measurements button, as a table, not a form",
-          on_desk == 0 and viewed == "110" and inputs == 0 and page.locator('[data-testid="preview-chest_cm"]').text_content() == "110", f"{on_desk} {viewed} {inputs}")
+    check(f"{tag} an existing customer's measurements are on the Measurements page only, opened from the Measurements button and filled in",
+          on_desk == 0 and float(viewed) == 110 and page.locator('[data-testid="preview-chest_cm"]').text_content() == "110" and page.locator('[data-testid="measure-styles"] textarea').count() == 9, f"{on_desk} {viewed}")
     # Remarks against the collar, cuff and details save with the same button, without changing the measurements.
-    done_first = page.locator('[data-testid="thobe-m-done"]').count() == 1 and page.locator('[data-testid="thobe-m-save"]').count() == 0
+    done_first = page.locator('[data-testid="measure-done"]').count() == 1 and page.locator('[data-testid="measure-save"]').count() == 0
     page.fill('[data-testid="style-note-collar-mandarin-band"]', "Softer band")
-    save_on = page.locator('[data-testid="thobe-m-save"]').is_enabled()
-    page.click('[data-testid="thobe-m-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
+    save_on = page.locator('[data-testid="measure-save"]').is_enabled()
+    page.click('[data-testid="measure-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
     check(f"{tag} changing a collar, cuff or detail remark turns Done into Save; it saves the remarks for the person, not new measurements",
           done_first and save_on and sql(f"select style_notes->>'collar:mandarin-band' from family_members where id = '{member}'") == "Softer band"
           and sql(f"select count(*) from measurements where member_id = '{member}'") == "1", f"{done_first} {save_on}")
-    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="thobe-measure"]', timeout=15000)
+    page.click('[data-testid="thobe-measurements"]'); page.wait_for_selector('[data-testid="measure-screen"]', timeout=15000)
     check(f"{tag} the saved remarks are there next time, and Done is back",
-          page.input_value('[data-testid="style-note-collar-mandarin-band"]') == "Softer band" and page.locator('[data-testid="thobe-m-done"]').count() == 1)
-    page.click('[data-testid="thobe-m-edit"]')
-    filled = page.input_value('[data-testid="thobe-m-chest_cm"]')
-    page.fill('[data-testid="thobe-m-sleeve_cm"]', "62")
-    page.click('[data-testid="thobe-m-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
+          page.input_value('[data-testid="style-note-collar-mandarin-band"]') == "Softer band" and page.locator('[data-testid="measure-done"]').count() == 1)
+    filled = page.input_value('[data-testid="m-chest_cm"]')
+    page.fill('[data-testid="m-sleeve_cm"]', "62")
+    page.click('[data-testid="measure-save"]'); page.wait_for_selector('[data-testid="thobe-desk"]', timeout=15000); page.wait_for_timeout(600)
+    check(f"{tag} a changed measurement at the counter is saved as new measurements",
+          float(filled) == 110 and sql(f"select count(*) || ':' || max(sleeve_cm)::float from measurements where member_id = '{member}'") == "2:62", f"{filled}")
+    # Two cloths, each with its own length and number of thobes, made to the same measurements.
     page.select_option('[data-testid="thobe-fabric"]', index=1)
+    page.click('[data-testid="thobe-add-cloth"]')
+    blocked = page.locator('[data-testid="thobe-add"]').is_disabled()
+    page.select_option('[data-testid="thobe-fabric-1"]', index=2)
+    page.fill('[data-testid="thobe-qty-1"]', "2")
+    page.click('[data-testid="thobe-metres-1-more"]')
+    page.wait_for_timeout(300)
+    both = page.locator('[data-testid="thobe-cloth-total"]').inner_text()
     page.screenshot(path=f"{SHOTS}/pos-thobe-existing-{lang}.png", full_page=True)
-    page.click('[data-testid="thobe-add"]'); page.wait_for_selector('.cart-line', timeout=15000); page.wait_for_timeout(800)
-    check(f"{tag} Edit opens their measurements for changing; Save keeps them as new measurements; then just cloth and add",
-          float(filled) == 110 and sql(f"select count(*) || ':' || max(sleeve_cm)::float from measurements where member_id = '{member}'") == "2:62"
-          and page.locator('.cart-line').count() >= 1, f"{filled}")
+    page.click('[data-testid="thobe-add"]'); page.wait_for_selector('.cart-line', timeout=15000); page.wait_for_timeout(1200)
+    check(f"{tag} the thobe page takes several cloths, each with its length and number of thobes, on the same measurements: each is a line in the sale",
+          blocked and "3" in both and page.locator('.cart-line').count() == 2 and page.locator('[data-testid="qty-0"]').inner_text() == "1" and page.locator('[data-testid="qty-1"]').inner_text() == "2"
+          and page.locator('[data-testid="thobe-cloth-row-1"]').count() == 0, f"{blocked} {both}")
+    # Checkout with nothing paid now: the whole amount stays on the order as the balance.
+    due = float("".join(ch for ch in page.locator('[data-testid="cart-total"]').inner_text() if ch.isdigit() or ch == "."))
+    page.click('[data-testid="pay"]'); page.wait_for_selector('[data-testid="pay-confirm"]', timeout=15000)
+    can_zero = page.locator('[data-testid="pay-confirm"]').is_enabled() and page.locator('[data-testid="pay-balance-left"]').count() == 1
+    page.screenshot(path=f"{SHOTS}/pos-pay-zero-{lang}.png")
+    with page.expect_popup(timeout=15000) as pop:
+        page.click('[data-testid="pay-confirm"]')
+        page.wait_for_selector('[data-testid="sale-done"]', timeout=15000)
+    zrec = pop.value; zrec.wait_for_load_state(); zrec.wait_for_timeout(1500)
+    ztext = zrec.locator("body").inner_text()
+    zrec.close()
+    znum = page.locator('[data-testid="sale-number"]').inner_text().strip().lstrip("#")
+    zorder = sql(f"select id from orders where number = '{znum}'")
+    check(f"{tag} a sale can be completed with QAR 0 paid: no payment is recorded and the total is the order's balance",
+          can_zero and due > 0 and sql(f"select count(*) from payments where order_id = '{zorder}'") == "0"
+          and float(sql(f"select total from orders where id = '{zorder}'")) == due and sql(f"select stage || ':' || (paid_at is not null) from orders where id = '{zorder}'") == "measured:true", f"{can_zero} {due}")
+    cloths = sql(f"select string_agg((snapshot->'thobe'->'fabric'->>'name_{lang}') || ' · ' || (snapshot->'thobe'->>'metres')::float || ' ' || '{'m' if lang == 'en' else 'م'}', '|' order by qty) from order_items where order_id = '{zorder}'").split("|")
+    check(f"{tag} on the receipt a thobe is described by its cloth and the cloth length only (no collar, cuff or name of the person)",
+          all(c in ztext for c in cloths) and len(cloths) == 2 and ztext.count(f"Board {lang}") == 1
+          and not any(w in ztext for w in ("Thobe ·", "ثوب ·", "Softer band")), ztext[:260])
+    page.goto(ADMIN + f"/orders/{zorder}"); page.wait_for_selector('[data-testid="balance-due"]', timeout=15000)
+    check(f"{tag} the unpaid order shows its balance and 'nothing paid yet'; no measurements on the order page, only when they were taken and the Measurements button",
+          page.locator('[data-testid="payment-row"]').count() == 0 and page.locator('[data-testid="payment-method"]').inner_text().strip() in ("Nothing paid yet", "لم يُدفع شيء بعد")
+          and page.locator('[data-testid^="measured-"]').count() == 2 and page.locator('[data-testid^="measure-"]').count() == 2
+          and not any(k in page.locator("main").inner_text() for k in ("Shoulder", "الكتف")), page.locator('[data-testid="payment-method"]').inner_text())
 
     # Asking before saving an edit
     page.goto(ADMIN + "/products"); page.wait_for_selector('table tbody tr', timeout=15000)
@@ -545,8 +578,9 @@ def workshop(browser, lang):
     body = page.locator("main").inner_text()
     check(f"{tag} an invoice shows the payments, not the measurements",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1, body[:200])
-    page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector(".mgrid", timeout=15000)
-    check(f"{tag} the same order from the workshop still shows the measurements", page.locator(".mgrid").count() == 1)
+    page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measured-"]', timeout=15000)
+    check(f"{tag} the same order from the workshop says when the measurements were taken; the measurements themselves are on the Measurements page",
+          page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measured-"]').count() >= 1)
     mbtn = page.locator('[data-testid^="measure-"]').first
     stages = page.locator('[data-testid="order-stages"]').bounding_box(); photos = page.locator(".card", has_text="Thobe photos" if lang == "en" else "صور الأثواب").last.bounding_box()
     thobe_card = page.locator(".card", has_text="Thobe for" if lang == "en" else "ثوب لـ").first.bounding_box()
@@ -555,9 +589,10 @@ def workshop(browser, lang):
     label = mbtn.inner_text().strip()
     with page.context.expect_page() as tab_info:
         mbtn.click()
-    tab = tab_info.value; tab.wait_for_selector('[data-testid="measure-screen"]', timeout=15000)
+    tab = tab_info.value; tab.wait_for_selector('[data-testid="measure-screen"] [data-testid="measure-styles"]', timeout=15000)
     check(f"{tag} the order's Measurements button opens the measurements, with the preview, in a new tab",
-          label in ("Measurements", "المقاسات") and "/measure/" in tab.url and tab.locator('[data-testid="measure-screen"] [data-testid="preview-sleeve_cm"]').count() == 1, f"{label} {tab.url}")
+          label in ("Measurements", "المقاسات") and "/measure/" in tab.url and tab.locator('[data-testid="measure-screen"] [data-testid="preview-sleeve_cm"]').count() == 1
+          and tab.locator('[data-testid="measure-styles"] textarea').count() == 9, f"{label} {tab.url}")
     tab.close()
     page.screenshot(path=f"{SHOTS}/invoice-{lang}.png", full_page=True)
 

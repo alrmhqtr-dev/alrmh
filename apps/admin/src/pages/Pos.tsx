@@ -78,7 +78,9 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
   const over = Math.round((given - total) * 100) / 100;
   const change = over > 0 ? Math.min(over, cash) : 0;
   const left = Math.max(0, Math.round((total - given) * 100) / 100);
-  const invalid = over > cash + 0.001 || given <= 0 && total > 0 || (left > 0 && !allowPartial);
+  // A customer's sale can be completed with nothing paid now: the whole amount stays on the order as the balance.
+  const invalid = over > cash + 0.001 || (left > 0 && !allowPartial);
+  const nothing = given <= 0 && total > 0;
   const set = (m: string, v: string) => setAmounts((a) => ({ ...a, [m]: v }));
   const quick = [total, Math.ceil(total / 50) * 50, Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i);
   return (
@@ -95,7 +97,7 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
             disabled={invalid || busy}
             onClick={() => onPay(Object.entries(amounts).filter(([, v]) => Number(v) > 0).map(([method, v]) => ({ method, amount: Number(v), reference: method !== 'cash' ? ref || undefined : undefined })))}
           >
-            {left > 0 ? t(`Take ${money(given)} now`, `استلام ${money(given)} الآن`) : t('Complete sale', 'إتمام البيع')}
+            {nothing ? t('Complete without payment', 'إتمام بدون دفع') : left > 0 ? t(`Take ${money(given)} now`, `استلام ${money(given)} الآن`) : t('Complete sale', 'إتمام البيع')}
           </button>
         </>
       }
@@ -123,7 +125,7 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
       {change > 0 ? <div className="note gold" data-testid="pay-change">{t('Change to give', 'الباقي للعميل')}: <b className="num">{money(change)}</b></div> : null}
       {left > 0 ? (
         allowPartial ? (
-          <div className="note">{t(`Balance left on the order: ${money(left)}. It is collected at pickup.`, `المتبقي على الطلب: ${money(left)}، يُستلم عند الاستلام.`)}</div>
+          <div className="note" data-testid="pay-balance-left">{nothing ? t(`Nothing is paid now. The whole ${money(left)} stays on the order as the balance.`, `لا يُدفع شيء الآن. يبقى المبلغ كاملًا ${money(left)} متبقيًا على الطلب.`) : t(`Balance left on the order: ${money(left)}. It is collected at pickup.`, `المتبقي على الطلب: ${money(left)}، يُستلم عند الاستلام.`)}</div>
         ) : (
           <div className="note error">{t(`${money(left)} still to pay. Walk-in sales are paid in full; choose a customer to leave a balance.`, `يتبقى ${money(left)}. مبيعات الزبون العابر تُدفع كاملة؛ اختر عميلًا لترك مبلغ متبقٍ.`)}</div>
         )
@@ -149,7 +151,7 @@ function Done({ result, customer, phoneHint, hasThobes, onNew }: { result: SaleR
       <div className="stack" style={{ gap: 4, alignItems: 'center' }}>
         <div className="overline">{t('Sale complete', 'تمت عملية البيع')}</div>
         <h1 data-testid="sale-number">#{result.number}</h1>
-        <div className="secondary">{t('Total', 'الإجمالي')} {money(result.total)} · {t('paid', 'المدفوع')} {money(result.paid)}</div>
+        <div className="secondary" data-testid="sale-paid">{t('Total', 'الإجمالي')} {money(result.total)} · {t('paid', 'المدفوع')} {money(result.paid)}</div>
       </div>
       {result.change > 0 ? <div className="note gold" style={{ fontSize: 18, textAlign: 'center' }}>{t('Change', 'الباقي')}: <b className="num">{money(result.change)}</b></div> : null}
       {result.balance > 0 ? <div className="note">{t('Balance due at pickup', 'المتبقي عند الاستلام')}: <b className="num">{money(result.balance)}</b></div> : null}

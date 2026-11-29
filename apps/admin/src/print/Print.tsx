@@ -10,7 +10,7 @@ import { receiptUrl } from '../lib/whatsapp';
 import { LABELS_KEY } from '../pages/Labels';
 import { CART_PRINT_KEY, MEASURE_PRINT_KEY } from './cart';
 import { ThobePreview } from '../thobe-preview';
-import { styleGroups, type StyleOptions } from '../thobe-options';
+import { drawnStyles, styleGroups, type StyleOptions } from '../thobe-options';
 
 type Biz = { company: any; invoice: any; barcode: any; printing: any };
 
@@ -56,9 +56,10 @@ function Head({ biz, compact }: { biz: Biz; compact?: boolean }) {
   );
 }
 
+/** A line on the receipt and the invoice. A thobe is described by its cloth and the cloth length only. */
 const itemName = (i: any) =>
   i.kind === 'thobe'
-    ? `${t('Thobe', 'ثوب')}${i.snapshot.thobe?.collar ? ` · ${L(i.snapshot.thobe.collar)}` : ''}${i.snapshot.thobe?.cuff ? ` · ${L(i.snapshot.thobe.cuff)}` : ''} · ${L(i.snapshot.thobe?.fabric)}${i.snapshot.thobe?.metres ? ` · ${i.snapshot.thobe.metres} ${t('m', 'م')}` : ''}${i.snapshot.thobe?.pocket ? ` · ${t('pocket', 'جيب')}` : ''}`
+    ? `${L(i.snapshot.thobe?.fabric) || t('Thobe', 'ثوب')}${i.snapshot.thobe?.metres ? ` · ${num(Number(i.snapshot.thobe.metres))} ${t('m', 'م')}` : ''}`
     : i.kind === 'product'
       ? `${L(i.snapshot.product)}${i.snapshot.size ? ` · ${i.snapshot.size}` : ''}`
       : t('Sale', 'مبيعات');
@@ -102,7 +103,7 @@ function Receipt({ r, biz }: { r: any; biz: Biz }) {
         <tbody>
           {r.items.map((i: any) => (
             <tr key={i.id}>
-              <td>{itemName(i)}{i.kind === 'thobe' ? <div>{i.snapshot.member?.name}</div> : null}{i.discount > 0 ? <div>{t('Discount', 'خصم')} −{money2(i.discount)}</div> : null}{i.returned_qty ? <div>{t('Returned', 'مرتجع')} {i.returned_qty}</div> : null}</td>
+              <td>{itemName(i)}{i.discount > 0 ? <div>{t('Discount', 'خصم')} −{money2(i.discount)}</div> : null}{i.returned_qty ? <div>{t('Returned', 'مرتجع')} {i.returned_qty}</div> : null}</td>
               <td className="e num">{i.qty}</td>
               <td className="e num">{money2(Number(i.unit_price) * i.qty)}</td>
             </tr>
@@ -150,7 +151,7 @@ function Invoice({ r, biz, title, number, dateText, valid }: { r: any; biz: Biz;
           {r.items.map((i: any, k: number) => (
             <tr key={i.id ?? k}>
               <td>{k + 1}</td>
-              <td>{itemName(i)}{i.kind === 'thobe' && i.snapshot.member ? ` · ${i.snapshot.member.name}` : ''}</td>
+              <td>{itemName(i)}</td>
               <td className="e num">{i.qty}</td>
               <td className="e num">{money2(i.unit_price)}</td>
               <td className="e num">{i.discount ? money2(i.discount) : '—'}</td>
@@ -477,12 +478,15 @@ export default function Print() {
         if (typed?.memberId !== m.id) typed = null;
       }
       const latest = typed ? { ...m.latest, ...typed } : m.latest;
+      // The collar, cuff and pocket drawn are the ones with remarks (as typed on the page, else as saved).
+      const sn = typed?.styles ?? m.styles ?? m.last_thobe?.style_notes ?? null;
+      const dr = styles.data && Object.keys(sn ?? {}).some((k) => k.includes(':')) ? drawnStyles(styles.data, sn) : null;
       const r = {
         number: '',
         created_at: latest?.taken_at ?? new Date().toISOString(),
         customer_name: m.customer_name,
         phone: m.phone,
-        items: [{ id: 0, kind: 'thobe', qty: 1, snapshot: { member: { id: m.id, name: m.name, relation: m.relation }, thobe: { ...(m.last_thobe ?? {}), style_notes: m.styles ?? m.last_thobe?.style_notes ?? null } } }],
+        items: [{ id: 0, kind: 'thobe', qty: 1, snapshot: { member: { id: m.id, name: m.name, relation: m.relation }, thobe: { ...(m.last_thobe ?? {}), ...(dr ? { collar: dr.collar ?? null, cuff: dr.cuff ?? null, pocket: dr.pocket } : {}), style_notes: sn } } }],
         measurements: latest ? [{ ...latest, member_id: m.id }] : [],
       };
       body = <ThobeSheet r={r} biz={b} options={styles.data} mode="measure" />;

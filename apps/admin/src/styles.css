@@ -178,11 +178,6 @@ td.center, th.center { text-align: center; }
 .toast.error { background: var(--error); }
 
 /* measurements */
-.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.mcell { background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
-.mcell .k { font-size: 11px; color: var(--muted); }
-.mcell .v { font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .mgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .swatch { width: 18px; height: 18px; border-radius: 9px; border: 1px solid var(--border); display: inline-block; vertical-align: middle; }
 
 /* login */
@@ -339,6 +334,8 @@ textarea.input.notes { min-height: 96px; resize: vertical; }
 .pos.solo > .pos-cart { display: none; }
 .thobe-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .thobe-row > :first-child { flex: 1 1 180px; min-width: 0; }
+.cloth-row + .cloth-row { padding-top: 10px; border-top: 1px solid var(--border); }
+.cloth-row-remove { margin-top: 24px; }
 .thobe-desk-preview { gap: 12px; }
 .style-with-note { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .style-with-note:last-child { border-bottom: 0; padding-bottom: 0; }

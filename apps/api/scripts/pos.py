@@ -108,6 +108,28 @@ check("deposit: balance paid at pickup", s == 201 and r["balance"] == 0, r)
 s, _, _ = call("POST", f"/admin/orders/{t['orderId']}/stage", {"stage": "delivered"}, owner)
 pts = int(sql(f"select coalesce(sum(points),0) from points_ledger where customer_id = '{cust['id']}'"))
 check("deposit: collected, points earned", s == 201 and pts == q["pointsToEarn"] and pts > 0, pts)
+
+# ---- nothing paid now: the whole sale stays as the balance; two cloths made to the same measurements ----
+fab2 = call("GET", "/admin/catalogue", token=owner)[1]["fabrics"][1]
+two = {"branchId": b1, "customerId": cust["id"], "lines": [
+    {"kind": "thobe", "memberId": member, "collarId": collar, "cuffId": "single", "fabricId": fab["id"], "metres": 3.5, "qty": 2},
+    {"kind": "thobe", "memberId": member, "collarId": collar, "cuffId": "single", "fabricId": fab2["id"], "metres": 3, "qty": 1},
+]}
+q0 = call("POST", "/admin/pos/quote", two, cashier)[1]
+s, z, _ = call("POST", "/admin/pos/sales", {"sale": two, "payments": []}, cashier)
+check("no payment: a customer's sale can be completed with QAR 0 paid", s == 201 and z["paid"] == 0 and z["balance"] == q0["total"] and q0["total"] > 0, z)
+check("no payment: the sale is dated and nothing is recorded as paid",
+      sql(f"select (paid_at is not null) || ':' || (select count(*) from payments where order_id = o.id) from orders o where id = '{z['orderId']}'") == "true:0")
+check("two cloths: each cloth is its own line for the same person", sql(f"select count(*) || ':' || count(distinct snapshot->'member'->>'id') || ':' || sum(qty) from order_items where order_id = '{z['orderId']}'") == "2:1:3")
+od = call("GET", f"/admin/orders/{z['orderId']}", token=owner)[1]
+check("no payment: the order shows the whole amount as the balance", od["balance"] == q0["total"] and od["paid"] == 0 and len(od["payments"]) == 0, od.get("balance"))
+html = urllib.request.urlopen(f"{os.environ.get('API', 'http://localhost:4000')}/v1/receipts/{z['receiptToken']}?lang=en").read().decode()
+check("receipt: a thobe is described by its cloth and the cloth length only",
+      f"{fab['name_en']} · 3.5 m" in html and f"{fab2['name_en']} · 3 m" in html and "Counter Customer</small>" not in html and "Thobe ·" not in html, html[:300])
+s, r, _ = call("POST", f"/admin/orders/{z['orderId']}/payments", {"method": "cash", "amount": z["balance"]}, cashier)
+check("no payment: the balance is taken later", s == 201 and r["balance"] == 0, r)
+s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "walkInName": "Visitor"}, "payments": []}, cashier)
+check("no payment: a walk-in still pays in full", s == 400 and r.get("code") == "payment_short", r)
 ctok = login(phone)
 app_order = call("GET", f"/orders/{t['orderId']}", token=ctok)[1]
 check("app: the customer sees the counter order, paid in full", app_order["number"] == t["number"] and app_order["balance"] == 0 and app_order["paid"] == q["total"], app_order.get("balance"))

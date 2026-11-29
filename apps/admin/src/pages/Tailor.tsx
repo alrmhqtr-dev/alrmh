@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
 import { MEASURE_KEYS, RELATION, date, measureLabel, phone } from '../lib/format';
 import { Empty, Input, Loading, PageHead, SearchBox, Select, openPrint, useToast } from '../ui';
-import { MeasurementGrid, openMeasure, type Measurement } from '../measure';
+import { openMeasure, type Measurement } from '../measure';
 
 type Found = { id: string; name: string | null; phone: string };
 type Cust = { id: string; name: string | null; phone: string; family: { id: string; name: string; relation: string; size: string; latest: Measurement | null; measurement_count: number }[] };
@@ -96,10 +96,10 @@ export function TakeMeasurements() {
                 </div>
                 <div className="row">
                   {m.latest ? <button className="btn sm secondary" onClick={() => openPrint(`measure/${m.id}`)}><Printer size={14} /> {t('Print', 'طباعة')}</button> : null}
-                  {can('workshop', 'pos') ? <button className="btn sm" data-testid={`tailor-measure-${m.id}`} onClick={() => openMeasure(m.id)}><Ruler size={14} /> {m.latest ? t('New measurements', 'مقاسات جديدة') : t('Measure', 'قياس')}</button> : null}
+                  {can('workshop', 'pos') ? <button className="btn sm" data-testid={`tailor-measure-${m.id}`} onClick={() => openMeasure(m.id)}><Ruler size={14} /> {m.latest ? t('Measurements', 'المقاسات') : t('Measure', 'قياس')}</button> : null}
                 </div>
               </div>
-              {m.latest ? <MeasurementGrid m={m.latest} /> : <div className="small muted">{t('Not measured yet.', 'لم تؤخذ المقاسات بعد.')}</div>}
+              {m.latest ? <div className="small secondary">{t('Measurements taken', 'أُخذت المقاسات')} {date(m.latest.taken_at)}{m.latest.tailor_name ? ` · ${m.latest.tailor_name}` : ''}</div> : <div className="small muted">{t('Not measured yet.', 'لم تؤخذ المقاسات بعد.')}</div>}
             </div>
           ))}
           {member ? (

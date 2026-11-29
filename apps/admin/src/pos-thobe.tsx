@@ -1,35 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil, Plus, Printer, Ruler } from 'lucide-react';
+import { Plus, Ruler, Trash2 } from 'lucide-react';
 import { api, errorMessage } from './lib/api';
-import { MEASURE_KEYS, date, measureLabel, money, num, phone, RELATION } from './lib/format';
+import { date, money, num, phone, RELATION } from './lib/format';
 import { t } from './lib/i18n';
-import { Field, Input, Loading, Select, TextArea, openPrint, useToast } from './ui';
-import { CART_PRINT_KEY } from './print/cart';
-import { ClothSelect, MetresInput, StyleRemarks, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type StyleNotes, type StyleOptions } from './thobe-options';
-import { ThobePreview } from './thobe-preview';
+import { Field, Input, Loading, Select, TextArea, useToast } from './ui';
+import { ClothSelect, MetresInput, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type StyleNotes, type StyleOptions } from './thobe-options';
+import { MeasureScreen, styleNotesOf, type Measurement } from './measure';
 
 type Cust = { id: string; name: string | null; phone: string };
 type Member = {
   id: string; name: string; relation: string; size: string;
-  latest: (Record<string, number> & { id?: string; taken_at: string; tailor_name?: string | null; remarks: string | null }) | null;
+  latest: Measurement | null;
   /** The person's last thobe, to start from the same remarks again. */
   last_thobe?: { style_notes?: Record<string, string> | null } | null;
-  /** The remarks to start from: saved on the Measurements screen, or the last thobe's, whichever is newer. */
+  /** The collar, cuff and detail remarks: saved on the Measurements page, or the last thobe's, whichever is newer. */
   styles?: Record<string, string> | null;
 };
-/** The collar, cuff and detail remarks, compared as saved (blank ones left out, keys in order). */
-const notesKey = (n: Record<string, string> | null | undefined) => JSON.stringify(Object.entries(cleanNotes(Object.fromEntries(Object.entries(n ?? {}).filter(([k]) => k.includes(':')))) ?? {}).sort(([a], [b]) => a.localeCompare(b)));
 type CustomerFull = { family: Member[] };
 export type ThobeLineIn = { memberId: string; collarId: string | null; cuffId: string | null; fabricId: string; metres: number; pocket: boolean; styleNotes: StyleNotes | null; qty: number; remarks: string | null };
-
-const blankMeasures = () => Object.fromEntries(MEASURE_KEYS.map((k) => [k, ''])) as Record<string, string>;
-const fromLatest = (m: Member) => (m.latest ? Object.fromEntries(MEASURE_KEYS.map((k) => [k, String(Number(m.latest![k]))])) : blankMeasures());
+/** One cloth on the thobe page: which cloth, the metres a thobe and how many thobes. */
+type ClothRow = { key: string; fabricId: string; metres: string; qty: string };
+const newRow = (): ClothRow => ({ key: Math.random().toString(36).slice(2), fabricId: '', metres: '', qty: '1' });
+const rowOk = (r: ClothRow) => Boolean(r.fabricId) && validMetres(r.metres) && Number.isInteger(Number(r.qty)) && Number(r.qty) >= 1 && Number(r.qty) <= 50;
 
 /**
  * Thobes at the counter for the sale's customer. The thobe page: who they're for (with a Measurements
- * button) and the cloth and how many. The Measurements screen, opened from that button, has the
- * measurements, every collar, cuff and detail with a remarks box, and the preview.
+ * button) and the cloths: one or more, each with its length and how many thobes, all made to the same
+ * measurements. The measurements, with every collar, cuff and detail and the preview, are on the
+ * Measurements page, opened from that button.
  */
 export function ThobeDesk({
   items,
@@ -47,112 +46,46 @@ export function ThobeDesk({
   const [screen, setScreen] = useState<'thobe' | 'measure'>('thobe');
   const [memberId, setMemberId] = useState('');
   const [addMember, setAddMember] = useState<{ name: string; relation: string; size: string } | null>(null);
-  const [meas, setMeas] = useState<Record<string, string>>(blankMeasures());
-  const [measRemarks, setMeasRemarks] = useState('');
-  // Saved measurements are shown, not opened for editing, until staff press Edit.
-  const [editing, setEditing] = useState(false);
-  const [loadedFor, setLoadedFor] = useState('');
-  const [notes, setNotes] = useState<StyleNotes>({});
-  const [opt, setOpt] = useState({ fabricId: '', metres: '', qty: '1', remarks: '' });
-  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<ClothRow[]>(() => [newRow()]);
+  const [remarks, setRemarks] = useState('');
 
   const cust = useQuery({ queryKey: ['customer', customer?.id], queryFn: () => api<CustomerFull>(`/customers/${customer!.id}`), enabled: Boolean(customer) });
   const family = cust.data?.family ?? [];
   const member = family.find((m) => m.id === (memberId || family[0]?.id));
 
-  // When the person changes (or their measurements are saved): their measurements, and their last thobe's remarks to start from.
-  useEffect(() => {
-    const key = member ? `${member.id}:${member.latest?.taken_at ?? ''}` : '';
-    if (!member || key === loadedFor) return;
-    setMeas(fromLatest(member));
-    setMeasRemarks(member.latest?.remarks ?? '');
-    setEditing(!member.latest);
-    if (!loadedFor.startsWith(`${member.id}:`)) {
-      const last = member.styles ?? member.last_thobe?.style_notes ?? {};
-      setNotes(Object.fromEntries(Object.entries(last).filter(([k]) => k.includes(':'))));
-    }
-    setLoadedFor(key);
-  }, [member, loadedFor]);
-
   const measured = Boolean(member?.latest);
-  const valid = MEASURE_KEYS.every((k) => meas[k].trim() !== '' && Number.isFinite(Number(meas[k])) && Number(meas[k]) >= 0);
-  const changed = !member?.latest || MEASURE_KEYS.some((k) => Number(meas[k]) !== Number(member.latest![k])) || (measRemarks.trim() || null) !== (member.latest.remarks ?? null);
-  // Remarks against the collar, cuff and details can be saved with the same button, measurements changed or not.
-  const notesChanged = Boolean(member) && notesKey(notes) !== notesKey(member!.styles ?? member!.last_thobe?.style_notes);
-  const canSave = !busy && (changed || notesChanged) && (!changed || valid);
-  const cloth = items.fabrics.find((f) => f.id === opt.fabricId);
+  // The person's collar, cuff and detail remarks, as saved on the Measurements page.
+  const notes = useMemo(() => styleNotesOf(member?.styles ?? member?.last_thobe?.style_notes), [member]);
   const drawn = drawnStyles(items, notes);
   const written = Object.values(notes).filter((v) => v.trim()).length;
-  const ready = Boolean(member) && measured && opt.fabricId && validMetres(opt.metres) && Number(opt.qty) >= 1;
+  const clothOf = (r: ClothRow) => items.fabrics.find((f) => f.id === r.fabricId);
+  const ready = Boolean(member) && measured && rows.every(rowOk);
+  const count = rows.reduce((a, r) => a + (rowOk(r) ? Number(r.qty) : 0), 0);
+  const total = Math.round(rows.reduce((a, r) => a + (rowOk(r) ? thobePrice(clothOf(r), r.metres) * Number(r.qty) : 0), 0) * 100) / 100;
   const missing = useMemo(
-    () => [!measured ? t('measurements', 'المقاسات') : null, !opt.fabricId ? t('cloth', 'القماش') : null].filter(Boolean) as string[],
-    [measured, opt.fabricId],
+    () => [!measured ? t('measurements', 'المقاسات') : null, rows.some((r) => !r.fabricId) ? t('cloth', 'القماش') : null].filter(Boolean) as string[],
+    [measured, rows],
   );
+  const setRow = (key: string, patch: Partial<ClothRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
-  const saveMeasurements = async () => {
-    if (!member) return;
-    setBusy(true);
-    try {
-      const both = changed && notesChanged;
-      if (changed) await api(`/members/${member.id}/measurements`, { body: { ...Object.fromEntries(MEASURE_KEYS.map((k) => [k, Number(meas[k])])), remarks: measRemarks.trim() || null, method: 'branch' } });
-      if (notesChanged) await api(`/members/${member.id}/styles`, { body: { styleNotes: cleanNotes(notes) ?? {} } });
-      await qc.invalidateQueries({ queryKey: ['customer', customer!.id] });
-      toast(both ? t('Measurements and remarks saved.', 'حُفظت المقاسات والملاحظات.') : changed ? t('Measurements saved.', 'حُفظت المقاسات.') : t('Collar, cuff and details remarks saved.', 'حُفظت ملاحظات الياقة والكبك والتفاصيل.'));
-      setEditing(false);
-      setScreen('thobe');
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    }
-    setBusy(false);
-  };
-  /** The A4 thobe sheet for the thobe as it is on screen: measurements, remarks and (if chosen) the cloth. Not yet in the sale. */
-  const printThobe = () => {
-    if (!member) return;
-    const r = {
-      unpaid: true,
-      number: '',
-      created_at: new Date().toISOString(),
-      customer_name: customer?.name ?? null,
-      phone: customer?.phone ?? null,
-      items: [{
-        id: 0, kind: 'thobe', qty: Math.max(1, Math.trunc(Number(opt.qty)) || 1),
-        snapshot: {
-          member: { id: member.id, name: member.name, relation: member.relation },
-          remarks: opt.remarks.trim() || null,
-          thobe: {
-            collar: drawn.collar ?? null, cuff: drawn.cuff ?? null, pocket: drawn.pocket,
-            fabric: cloth ? { id: cloth.id, name_en: cloth.name_en, name_ar: cloth.name_ar } : null,
-            metres: validMetres(opt.metres) ? Number(opt.metres) : null,
-            style_notes: cleanNotes(notes),
-          },
-        },
-      }],
-      measurements: [{
-        member_id: member.id,
-        ...Object.fromEntries(MEASURE_KEYS.map((k) => [k, meas[k] === '' ? null : Number(meas[k])])),
-        taken_at: member.latest?.taken_at ?? new Date().toISOString(),
-        tailor_name: member.latest?.tailor_name ?? null,
-        remarks: measRemarks.trim() || null,
-      }],
-    };
-    localStorage.setItem(CART_PRINT_KEY, JSON.stringify(r));
-    openPrint('cart-thobe');
-  };
   const add = () => {
-    if (!member) return;
-    onAdd({
-      memberId: member.id,
-      collarId: drawn.collar?.id ?? null,
-      cuffId: drawn.cuff?.id ?? null,
-      fabricId: opt.fabricId,
-      metres: Number(opt.metres),
-      pocket: drawn.pocket,
-      styleNotes: cleanNotes(notes),
-      qty: Math.trunc(Number(opt.qty)),
-      remarks: opt.remarks.trim() || null,
-    });
-    toast(t(`${opt.qty} thobe(s) added to the sale.`, `أضيف ${opt.qty} ثوب إلى الفاتورة.`));
-    setOpt((o) => ({ ...o, qty: '1', remarks: '' }));
+    if (!member || !ready) return;
+    // Every cloth is its own line in the sale; all of them are made to this person's measurements.
+    for (const r of rows)
+      onAdd({
+        memberId: member.id,
+        collarId: drawn.collar?.id ?? null,
+        cuffId: drawn.cuff?.id ?? null,
+        fabricId: r.fabricId,
+        metres: Number(r.metres),
+        pocket: drawn.pocket,
+        styleNotes: cleanNotes(notes),
+        qty: Math.trunc(Number(r.qty)),
+        remarks: remarks.trim() || null,
+      });
+    toast(t(`${count} thobe(s) added to the sale.`, `أضيف ${count} ثوب إلى الفاتورة.`));
+    setRows([newRow()]);
+    setRemarks('');
   };
   const saveMember = async () => {
     try {
@@ -168,82 +101,21 @@ export function ThobeDesk({
   if (!customer) return null;
   if (!cust.data) return <Loading />;
 
-  /* ---------- measurements: their own screen ---------- */
+  /* ---------- measurements: the Measurements page, the same one as everywhere else ---------- */
   if (screen === 'measure' && member)
     return (
-      <div className="thobe-desk" data-testid="thobe-measure">
-        <div className="stack">
-        <div className="card pad stack">
-          <div className="row spread">
-            <div>
-              <h2>{t('Measurements (cm)', 'المقاسات (سم)')}</h2>
-              <div className="small secondary"><bdi>{member.name}</bdi> · {RELATION[member.relation]}</div>
-            </div>
-            <span className="row" style={{ gap: 6 }}>
-            <button className="btn sm secondary" data-testid="thobe-m-print" onClick={printThobe}><Printer size={14} /> {t('Print', 'طباعة')}</button>
-            <button className="btn sm ghost" data-testid="thobe-m-back" onClick={() => { setMeas(fromLatest(member)); setMeasRemarks(member.latest?.remarks ?? ''); setEditing(!member.latest); setScreen('thobe'); }}>
-              <ArrowLeft size={14} className="flip-rtl" /> {t('Back to the thobe', 'رجوع إلى الثوب')}
-            </button>
-            </span>
-          </div>
-          {member.latest && !editing ? (
-            <>
-              <table className="measure-view" data-testid="thobe-m-view">
-                <tbody>
-                  {MEASURE_KEYS.map((k) => (
-                    <tr key={k}><td className="secondary">{measureLabel(k)}</td><td className="num strong" data-testid={`thobe-m-view-${k}`}>{num(Number(meas[k]))}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="notes-box" data-testid="thobe-m-notes">
-                <div className="notes-box-label">{t('Notes', 'ملاحظات')}</div>
-                {measRemarks ? <div style={{ whiteSpace: 'pre-line' }}>{measRemarks}</div> : <div className="small muted">{t('No notes', 'لا ملاحظات')}</div>}
-              </div>
-              <div className="row spread">
-                <span className="small secondary">{t('Taken', 'أُخذت')} {date(member.latest.taken_at)}{member.latest.tailor_name ? ` · ${member.latest.tailor_name}` : ''}</span>
-                <button type="button" className="btn sm secondary" data-testid="thobe-m-edit" onClick={() => setEditing(true)}><Pencil size={14} /> {t('Edit', 'تعديل')}</button>
-              </div>
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
-                {notesChanged ? (
-                  <button className="btn" data-testid="thobe-m-save" disabled={!canSave} onClick={saveMeasurements}>{t('Save', 'حفظ')}</button>
-                ) : (
-                  <button className="btn" data-testid="thobe-m-done" onClick={() => setScreen('thobe')}>{t('Done', 'تم')}</button>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="measure-grid">
-                {MEASURE_KEYS.map((k) => (
-                  <Field key={k} label={measureLabel(k)}>
-                    <Input data-testid={`thobe-m-${k}`} type="number" inputMode="decimal" step="any" min={0} value={meas[k]} onChange={(e) => setMeas({ ...meas, [k]: e.target.value })} />
-                  </Field>
-                ))}
-              </div>
-              <label className="notes-box" data-testid="thobe-m-notes">
-                <span className="notes-box-label">{t('Notes', 'ملاحظات')}</span>
-                <TextArea className="input notes" maxLength={300} value={measRemarks} onChange={(e) => setMeasRemarks(e.target.value)} placeholder={t('Measurement notes for the tailor', 'ملاحظات المقاسات للخياط')} />
-              </label>
-              <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                {member.latest ? (
-                  <button type="button" className="btn ghost" data-testid="thobe-m-cancel" onClick={() => { setMeas(fromLatest(member)); setMeasRemarks(member.latest!.remarks ?? ''); setEditing(false); }}>
-                    {t('Cancel changes', 'إلغاء التعديل')}
-                  </button>
-                ) : null}
-                <button className="btn" data-testid="thobe-m-save" disabled={!canSave} onClick={saveMeasurements}>{notesChanged && !changed ? t('Save', 'حفظ') : t('Save measurements', 'حفظ المقاسات')}</button>
-              </div>
-            </>
-          )}
-        </div>
-        </div>
-        {/* Like the print: the preview, then every collar, cuff and detail with its own remarks under it. */}
-        <aside className="thobe-desk-preview stack">
-          <ThobePreview m={meas} collar={drawn.collar} cuff={drawn.cuff} pocket={drawn.pocket} />
-          <div className="card pad stack" data-testid="thobe-m-styles">
-            <h2>{t('Collar, cuff and details', 'الياقة والكبك والتفاصيل')}</h2>
-            <StyleRemarks options={items} notes={notes} onChange={(k, v) => setNotes((n) => ({ ...n, [k]: v }))} columns />
-          </div>
-        </aside>
+      <div data-testid="thobe-measure">
+        <MeasureScreen
+          key={member.id}
+          memberId={member.id}
+          memberName={member.name}
+          previous={member.latest}
+          styles={member.styles ?? member.last_thobe?.style_notes}
+          styleOptions={items}
+          onlyIfChanged
+          backLabel={t('Back to the thobe', 'رجوع إلى الثوب')}
+          onClose={() => setScreen('thobe')}
+        />
       </div>
     );
 
@@ -281,7 +153,7 @@ export function ThobeDesk({
               <button className="btn sm ghost" onClick={() => setAddMember(null)}>{t('Cancel', 'إلغاء')}</button>
             </div>
           ) : null}
-          {/* Measurements open on their own screen. */}
+          {/* Measurements are on the Measurements page only. */}
           <div className="row spread measure-button-row">
             <button className="btn secondary" data-testid="thobe-measurements" disabled={!member} onClick={() => setScreen('measure')}>
               <Ruler size={16} /> {t('Measurements', 'المقاسات')}
@@ -294,22 +166,43 @@ export function ThobeDesk({
         </div>
 
       </div>
-      {/* The cloth and how many. Measurements, the collar, cuff and details, and the preview are on the Measurements screen. */}
+      {/* The cloths and how many of each. Measurements, the collar, cuff and details, and the preview are on the Measurements page. */}
       <div className="stack">
         <div className="card pad stack">
-          <h2>{t('Cloth', 'القماش')}</h2>
-          <div className="thobe-row">
-            <ClothSelect cloths={items.fabrics} value={opt.fabricId} testid="thobe-fabric" onChange={(f) => setOpt({ ...opt, fabricId: f?.id ?? '', metres: f ? Number(f.metres_per_thobe || 3.5).toFixed(2) : '' })} />
-            <MetresInput value={opt.metres} onChange={(v) => setOpt({ ...opt, metres: v })} testid="thobe-metres" />
-            <Field label={t('Thobes', 'عدد الثياب')}><Input data-testid="thobe-qty" style={{ width: 84 }} type="number" min={1} max={50} value={opt.qty} onChange={(e) => setOpt({ ...opt, qty: e.target.value })} /></Field>
+          <div className="row spread">
+            <h2>{t('Cloth', 'القماش')}</h2>
+            <span className="small secondary">{t('Every cloth is made to the same measurements.', 'تُفصَّل كل الأقمشة على المقاسات نفسها.')}</span>
           </div>
-          {cloth && validMetres(opt.metres) ? (
-            <div className="small secondary" data-testid="thobe-price">
-              {num(Number(opt.metres))} {t('m', 'م')} × {money(cloth.price)} = <b className="num">{money(thobePrice(cloth, opt.metres))}</b> {t('a thobe', 'للثوب')}
-            </div>
-          ) : null}
+          {rows.map((r, i) => {
+            const cloth = clothOf(r);
+            const id = i === 0 ? '' : `-${i}`;
+            return (
+              <div key={r.key} className="stack cloth-row" style={{ gap: 4 }} data-testid={`thobe-cloth-row-${i}`}>
+                <div className="thobe-row">
+                  <ClothSelect cloths={items.fabrics} value={r.fabricId} testid={`thobe-fabric${id}`} onChange={(f) => setRow(r.key, { fabricId: f?.id ?? '', metres: f ? Number(f.metres_per_thobe || 3.5).toFixed(2) : '' })} />
+                  <MetresInput value={r.metres} onChange={(v) => setRow(r.key, { metres: v })} testid={`thobe-metres${id}`} />
+                  <Field label={t('Thobes', 'عدد الثياب')}><Input data-testid={`thobe-qty${id}`} style={{ width: 84 }} type="number" min={1} max={50} value={r.qty} onChange={(e) => setRow(r.key, { qty: e.target.value })} /></Field>
+                  {rows.length > 1 ? (
+                    <button type="button" className="btn sm ghost cloth-row-remove" data-testid={`thobe-cloth-remove-${i}`} aria-label={t('Remove this cloth', 'حذف هذا القماش')} title={t('Remove this cloth', 'حذف هذا القماش')} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 size={15} /></button>
+                  ) : null}
+                </div>
+                {cloth && validMetres(r.metres) ? (
+                  <div className="small secondary" data-testid={`thobe-price${id}`}>
+                    {num(Number(r.metres))} {t('m', 'م')} × {money(cloth.price)} = <b className="num">{money(thobePrice(cloth, r.metres))}</b> {t('a thobe', 'للثوب')}
+                    {Number(r.qty) > 1 && rowOk(r) ? <> · {num(Number(r.qty))} × = <b className="num">{money(Math.round(thobePrice(cloth, r.metres) * Number(r.qty) * 100) / 100)}</b></> : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+          <div className="row spread wrap">
+            <button type="button" className="btn sm secondary" data-testid="thobe-add-cloth" disabled={rows.length >= 12} onClick={() => setRows((rs) => [...rs, newRow()])}>
+              <Plus size={14} /> {t('Another cloth', 'قماش آخر')}
+            </button>
+            {rows.length > 1 && count ? <span className="small strong" data-testid="thobe-cloth-total">{t(`${count} thobes`, `${count} ثوب`)} · <span className="num">{money(total)}</span></span> : null}
+          </div>
           <Field label={t('Notes for the tailor', 'ملاحظات للخياط')}>
-            <TextArea className="input notes" data-testid="thobe-remarks" maxLength={1000} value={opt.remarks} onChange={(e) => setOpt({ ...opt, remarks: e.target.value })} placeholder={t('e.g. looser sleeves', 'مثال: أكمام أوسع')} />
+            <TextArea className="input notes" data-testid="thobe-remarks" maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={t('e.g. looser sleeves', 'مثال: أكمام أوسع')} />
           </Field>
           <div className="row spread wrap">
             <span className="small tone-error">{missing.length ? `${t('Still needed:', 'مطلوب:')} ${missing.join('، ')}` : ''}</span>

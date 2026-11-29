@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { L, isAr, t } from '../lib/i18n';
 import { RELATION, channelLabel, date, dateTime, methodLabel, money, money2, num, phone, stageLabel } from '../lib/format';
 import { fill, receiptUrl, waLink, type Templates } from '../lib/whatsapp';
-import { MeasurementGrid, openMeasure, type Measurement } from '../measure';
+import { openMeasure, type Measurement } from '../measure';
 import { Field, Input, Loading, Modal, PageHead, Select, StageBadge, TextArea, openPrint, useToast, confirmSave } from '../ui';
 import { nextStage } from './Orders';
 import { PhotoUploader } from './Factory';
@@ -204,15 +204,17 @@ export default function OrderDetail() {
                 {s.remarks && !invoice ? <div className="note gold" style={{ whiteSpace: 'pre-line' }}>{t('Remarks', 'ملاحظات')}: “{s.remarks}”</div> : null}
                 {invoice ? null : <>
                 <div className="divider" />
+                {/* The measurements themselves are on the Measurements page only. */}
                 <div className="row spread">
-                  <div className="overline">{t('Measurements', 'المقاسات')} · {s.measureMethod === 'saved' ? t('saved', 'محفوظة') : s.measureMethod === 'home' ? t('home visit', 'زيارة منزلية') : t('branch visit', 'زيارة الفرع')}</div>
+                  <div className={`small ${m ? 'secondary' : 'tone-error strong'}`} data-testid={`measured-${it.id}`}>
+                    {m ? `${t('Measurements taken', 'أُخذت المقاسات')} ${date(m.taken_at)}${m.tailor_name ? ` · ${m.tailor_name}` : ''}` : `${t('Not measured yet', 'لم تؤخذ المقاسات بعد')}${appt ? ` · ${t('visit booked', 'زيارة محجوزة')} ${dateTime(appt.starts_at)}` : ''}`}
+                  </div>
                   {can('workshop', 'pos') && s.member?.id ? (
                     <button className="btn sm secondary no-print" data-testid={`measure-${s.member.name}`} onClick={() => openMeasure(s.member.id)}>
                       <Ruler size={14} /> {t('Measurements', 'المقاسات')}
                     </button>
                   ) : null}
                 </div>
-                {m ? <MeasurementGrid m={m} /> : <div className="note">{t('Not measured yet', 'لم تؤخذ المقاسات بعد')}{appt ? ` · ${t('visit booked', 'زيارة محجوزة')} ${dateTime(appt.starts_at)}` : ''}.</div>}
                 </>}
               </div>
             );
@@ -323,7 +325,7 @@ export default function OrderDetail() {
               </div>
             ))}
             <div className="small muted" data-testid="payment-method">
-              {o.payment_provider === 'card_machine' ? `${t('Card machine in store', 'جهاز البطاقة في المحل')}${o.placed_by ? ` · ${t('placed by', 'بواسطة')} ${o.placed_by}` : ''}` : o.payment_provider && o.payment_provider !== 'sadad' ? methodLabel(o.payment_provider) : `SADAD · ${o.payment_status ?? '—'}${o.payment_ref ? ` · ${o.payment_ref}` : ''}`}
+              {o.channel === 'pos' && !o.payment_provider ? (o.total > 0 ? t('Nothing paid yet', 'لم يُدفع شيء بعد') : t('Nothing to pay', 'لا يوجد مبلغ مستحق')) : o.payment_provider === 'card_machine' ? `${t('Card machine in store', 'جهاز البطاقة في المحل')}${o.placed_by ? ` · ${t('placed by', 'بواسطة')} ${o.placed_by}` : ''}` : o.payment_provider && o.payment_provider !== 'sadad' ? methodLabel(o.payment_provider) : `SADAD · ${o.payment_status ?? '—'}${o.payment_ref ? ` · ${o.payment_ref}` : ''}`}
             </div>
             {o.customer_id ? <div className="small muted">{o.points_awarded ? t(`${o.points_to_earn} points awarded`, `مُنحت ${o.points_to_earn} نقطة`) : t(`${o.points_to_earn} points ${isThobe ? 'when collected' : 'on delivery'}`, `${o.points_to_earn} نقطة عند ${isThobe ? 'الاستلام' : 'التوصيل'}`)}</div> : null}
             <div className="row wrap" style={{ gap: 6 }}>

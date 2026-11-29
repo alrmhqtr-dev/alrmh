@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { RELATION, channelLabel, date, money, num, phone } from '../lib/format';
 import { L, t } from '../lib/i18n';
-import { MeasurementGrid, openMeasure, type Measurement } from '../measure';
+import { openMeasure, type Measurement } from '../measure';
 import { PlaceOrderModal } from '../place-order';
 import { Empty, Field, Input, Loading, Modal, PageHead, Select, StageBadge, TextArea, useToast, confirmSave } from '../ui';
 
@@ -124,12 +124,13 @@ export default function CustomerDetail() {
                       </button>
                     ) : null}
                     <button className="btn sm" data-testid={`record-${m.name}`} onClick={() => openMeasure(m.id)}>
-                      <Ruler size={14} /> {m.latest ? t('New measurements', 'مقاسات جديدة') : t('Record measurements', 'تسجيل المقاسات')}
+                      <Ruler size={14} /> {m.latest ? t('Measurements', 'المقاسات') : t('Record measurements', 'تسجيل المقاسات')}
                     </button>
                   </div>
                 ) : null}
               </div>
-              {m.latest ? <MeasurementGrid m={m.latest} /> : <div className="note">{t('Not measured yet.', 'لم تؤخذ المقاسات بعد.')}</div>}
+              {/* The measurements themselves are on the Measurements page only. */}
+              {m.latest ? <div className="small secondary" data-testid={`measured-${m.name}`}>{t('Measurements taken', 'أُخذت المقاسات')} {date(m.latest.taken_at)}{m.latest.tailor_name ? ` · ${m.latest.tailor_name}` : ''}</div> : <div className="note">{t('Not measured yet.', 'لم تؤخذ المقاسات بعد.')}</div>}
             </div>
           ))}
           {!c.family.length ? <div className="card"><Empty>{t("The customer hasn't finished sign-up yet.", 'لم يُكمل العميل التسجيل بعد.')}</Empty></div> : null}

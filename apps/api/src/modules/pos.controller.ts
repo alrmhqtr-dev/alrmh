@@ -227,7 +227,8 @@ export class PosController {
           q.customer ? q.pointsToEarn : 0,
           q.pointsUsed,
           q.expectedDelivery,
-          settle.paid > 0 || q.total === 0 ? new Date() : null,
+          // The sale is made at the counter whether or not anything is paid now (the rest is the order's balance).
+          new Date(),
           me.id,
           q.branch.id,
           q.customer ? null : body.sale.walkInName ? String(body.sale.walkInName).trim().slice(0, 80) : null,
