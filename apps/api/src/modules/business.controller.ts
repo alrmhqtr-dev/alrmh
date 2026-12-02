@@ -97,7 +97,7 @@ export class BusinessController {
       .map((i: any) => {
         const label =
           i.kind === 'thobe'
-            ? `${esc(name(i.snapshot.thobe?.fabric)) || t('Thobe', 'ثوب')}${i.snapshot.thobe?.metres ? ` · ${Number(i.snapshot.thobe.metres)} ${t('m', 'م')}` : ''}`
+            ? `${t('(Thobe)', '(ثوب)')}${name(i.snapshot.thobe?.fabric) ? ` ${esc(name(i.snapshot.thobe?.fabric))}` : ''}${i.snapshot.thobe?.metres ? ` · ${Number(i.snapshot.thobe.metres)} ${t('m', 'م')}` : ''}`
             : i.kind === 'product'
               ? `${esc(name(i.snapshot.product))}${i.snapshot.size ? ` · ${esc(i.snapshot.size)}` : ''}`
               : t('Sale', 'مبيعات');

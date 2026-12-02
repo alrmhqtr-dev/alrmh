@@ -124,8 +124,8 @@ check("two cloths: each cloth is its own line for the same person", sql(f"select
 od = call("GET", f"/admin/orders/{z['orderId']}", token=owner)[1]
 check("no payment: the order shows the whole amount as the balance", od["balance"] == q0["total"] and od["paid"] == 0 and len(od["payments"]) == 0, od.get("balance"))
 html = urllib.request.urlopen(f"{os.environ.get('API', 'http://localhost:4000')}/v1/receipts/{z['receiptToken']}?lang=en").read().decode()
-check("receipt: a thobe is described by its cloth and the cloth length only",
-      f"{fab['name_en']} · 3.5 m" in html and f"{fab2['name_en']} · 3 m" in html and "Counter Customer</small>" not in html and "Thobe ·" not in html, html[:300])
+check("receipt: a thobe is (Thobe) with its cloth and the cloth length only",
+      f"(Thobe) {fab['name_en']} · 3.5 m" in html and f"(Thobe) {fab2['name_en']} · 3 m" in html and "Counter Customer</small>" not in html and "Thobe ·" not in html, html[:300])
 s, r, _ = call("POST", f"/admin/orders/{z['orderId']}/payments", {"method": "cash", "amount": z["balance"]}, cashier)
 check("no payment: the balance is taken later", s == 201 and r["balance"] == 0, r)
 s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "walkInName": "Visitor"}, "payments": []}, cashier)

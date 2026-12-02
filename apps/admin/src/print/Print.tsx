@@ -56,10 +56,10 @@ function Head({ biz, compact }: { biz: Biz; compact?: boolean }) {
   );
 }
 
-/** A line on the receipt and the quotation. A thobe is described by its cloth and the cloth length only. */
+/** A line on the receipt and the quotation. A thobe is "(Thobe)" with its cloth and the cloth length only. */
 const itemName = (i: any) =>
   i.kind === 'thobe'
-    ? `${L(i.snapshot.thobe?.fabric) || t('Thobe', 'ثوب')}${i.snapshot.thobe?.metres ? ` · ${num(Number(i.snapshot.thobe.metres))} ${t('m', 'م')}` : ''}`
+    ? `${t('(Thobe)', '(ثوب)')}${L(i.snapshot.thobe?.fabric) ? ` ${L(i.snapshot.thobe?.fabric)}` : ''}${i.snapshot.thobe?.metres ? ` · ${num(Number(i.snapshot.thobe.metres))} ${t('m', 'م')}` : ''}`
     : i.kind === 'product'
       ? `${L(i.snapshot.product)}${i.snapshot.size ? ` · ${i.snapshot.size}` : ''}`
       : t('Sale', 'مبيعات');

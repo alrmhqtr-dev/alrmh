@@ -549,8 +549,8 @@ def workshop(browser, lang):
           can_zero and due > 0 and sql(f"select count(*) from payments where order_id = '{zorder}'") == "0"
           and float(sql(f"select total from orders where id = '{zorder}'")) == due and sql(f"select stage || ':' || (paid_at is not null) from orders where id = '{zorder}'") == "measured:true", f"{can_zero} {due}")
     cloths = sql(f"select string_agg((snapshot->'thobe'->'fabric'->>'name_{lang}') || ' · ' || (snapshot->'thobe'->>'metres')::float || ' ' || '{'m' if lang == 'en' else 'م'}', '|' order by qty) from order_items where order_id = '{zorder}'").split("|")
-    check(f"{tag} on the receipt a thobe is described by its cloth and the cloth length only (no collar, cuff or name of the person)",
-          all(c in ztext for c in cloths) and len(cloths) == 2 and ztext.count(f"Board {lang}") == 1
+    check(f"{tag} on the receipt a thobe is '(Thobe)' with its cloth and the cloth length only (no collar, cuff or name of the person)",
+          all(("(Thobe) " if lang == "en" else "(ثوب) ") + c in ztext for c in cloths) and len(cloths) == 2 and ztext.count(f"Board {lang}") == 1
           and not any(w in ztext for w in ("Thobe ·", "ثوب ·", "Softer band")), ztext[:260])
     page.goto(ADMIN + f"/orders/{zorder}"); page.wait_for_selector('[data-testid="balance-due"]', timeout=15000)
     check(f"{tag} the unpaid order shows its balance and 'nothing paid yet'; nothing about measurements on the order page, only the Measurements button",
