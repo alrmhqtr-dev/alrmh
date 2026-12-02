@@ -431,10 +431,18 @@ def workshop(browser, lang):
     sql(f"update orders set created_at = now() - interval '3 days' where id = '{a['orderId']}'")
     tomorrow = sql("select ((now() at time zone 'Asia/Qatar')::date + 1)::text")
     sql(f"update orders set expected_delivery = '{tomorrow}' where id = '{b['orderId']}'")
+    late = sale2(q["total"])
+    sql(f"update orders set expected_delivery = ((now() at time zone 'Asia/Qatar')::date - 2) where id = '{late['orderId']}'")
 
     # The stage list (the default view): every stage as a pill, done ones ticked green, oldest first.
     page.goto(ADMIN + "/orders"); page.wait_for_selector('[data-testid="stage-list"]', timeout=15000); page.wait_for_timeout(800)
     rows = [x.get_attribute("data-testid").replace("row-", "") for x in page.locator('[data-testid="stage-list"] tr[data-testid^="row-"]').all()]
+    # A late order (past its due date, not ready): the whole row is red, every cell.
+    late_bgs = page.locator(f'[data-testid="row-{late["number"]}"] td').evaluate_all("tds => tds.map(td => getComputedStyle(td).backgroundColor)")
+    late_fg = page.locator(f'[data-testid="row-{late["number"]}"] td').first.evaluate("e => getComputedStyle(e).color")
+    ok_bg = page.locator(f'[data-testid="row-{b["number"]}"] td').first.evaluate("e => getComputedStyle(e).backgroundColor")
+    check(f"{tag} a late order's row is red from end to end; an order on time is not",
+          len(late_bgs) > 3 and set(late_bgs) == {"rgb(253, 236, 236)"} and late_fg == "rgb(198, 40, 40)" and ok_bg != "rgb(253, 236, 236)", f"{late_bgs} {late_fg} {ok_bg}")
     states = [page.locator(f'[data-testid="stage-{a["number"]}-{x}"]').get_attribute("data-state") for x in ("measured", "cutting", "delivered")]
     page.screenshot(path=f"{SHOTS}/stages-{lang}.png", full_page=True)
     check(f"{tag} workshop orders are a list of all stages from Measurements to Done, oldest first, with no price",

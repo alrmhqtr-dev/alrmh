@@ -268,7 +268,8 @@ export default function Orders() {
                 </thead>
                 <tbody>
                   {orders.data.map((o) => (
-                    <tr key={o.id} className="click" onClick={() => nav(`/orders/${o.id}`)}>
+                    // Late: past its due date and not ready, delivered or cancelled. The whole row is red.
+                    <tr key={o.id} className={`click ${o.expected_delivery && o.expected_delivery < todayQatar() && !['ready', 'out_for_delivery', 'delivered', 'cancelled'].includes(o.stage) ? 'late' : ''}`} data-testid={`order-row-${o.number}`} onClick={() => nav(`/orders/${o.id}`)}>
                       <td className="strong">#{o.number}</td>
                       <td>
                         <div>{o.customer_name ?? t('Walk-in', 'زبون عابر')}</div>

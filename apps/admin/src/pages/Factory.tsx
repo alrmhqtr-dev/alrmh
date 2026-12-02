@@ -32,7 +32,7 @@ export function FactoryInvoices() {
             <thead><tr><th>#</th><th>{t('Customer', 'العميل')}</th><th>{t('Thobes', 'الثياب')}</th><th>{t('Stage', 'المرحلة')}</th><th>{t('Placed', 'التاريخ')}</th><th>{t('Due', 'التسليم')}</th><th className="right">{t('Balance', 'المتبقي')}</th><th><span className="sr-only">{t('Actions', 'إجراءات')}</span></th></tr></thead>
             <tbody>
               {rows.map((o) => (
-                <tr key={o.id} className="click" onClick={() => nav(`/orders/${o.id}`)}>
+                <tr key={o.id} className={`click ${o.expected_delivery && o.expected_delivery < today && !['delivered', 'cancelled', 'ready'].includes(o.stage) ? 'late' : ''}`} onClick={() => nav(`/orders/${o.id}`)}>
                   <td className="strong">#{o.number}</td>
                   <td>{o.customer_name}<div className="small muted num">{phone(o.phone)}</div></td>
                   <td className="num">{o.thobe_count}</td>

@@ -369,7 +369,11 @@ textarea.input.notes { min-height: 96px; resize: vertical; }
 .stage-pill.done { background: var(--blue-soft); border-color: #a9c3ec; color: var(--blue-strong); font-weight: 600; }
 .stage-pill.now { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .stage-table td { vertical-align: middle; }
-.stage-table tr.late td:first-child { box-shadow: inset 3px 0 0 var(--error); }
+/* A late order: the whole row red. */
+tr.late td { background: var(--error-soft); color: var(--error); }
+tr.late:hover td { background: #f9dcdc; }
+tr.late td:first-child { box-shadow: inset 4px 0 0 var(--error); }
+tr.late td .muted, tr.late td .secondary { color: #a3302f; }
 .nowrap { white-space: nowrap; }
 .strike { text-decoration: line-through; }
 
