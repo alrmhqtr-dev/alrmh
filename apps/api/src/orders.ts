@@ -200,18 +200,16 @@ export async function setStage(orderId: string, stage: Stage, client?: Queryable
     const to = flow.indexOf(stage);
     if (to < 0) fail('invalid_stage');
     if (from < 0 || to <= from) fail('stage_not_forward', { current: order.stage });
-    // Thobes are handed over only once the balance (after a deposit) is paid.
-    if (stage === 'delivered') {
-      const { balance } = await orderBalance(orderId, c);
-      if (balance > 0) fail('balance_due', { due: balance });
-    }
+    // An order can be marked Done with a balance still owed; the balance stays on it to collect later.
+    const owed = stage === 'delivered' ? (await orderBalance(orderId, c)).balance : 0;
     for (const s of flow.slice(from + 1, to + 1)) await c.query('insert into order_events (order_id, stage, staff_id) values ($1, $2, $3)', [orderId, s, staffId]);
     await c.query('update orders set stage = $2 where id = $1', [orderId, stage]);
     const thobes = items.some((i) => i.kind === 'thobe');
     if (order.customer_id) await notify(order.customer_id, 'order', withNumber(stageText(stage, thobes), order.number), `/orders/${orderId}`, c);
     if (stage === 'delivered') {
       await c.query(`update appointments set status = 'done' where order_id = $1`, [orderId]);
-      await awardPoints(orderId, c);
+      // Points once it's paid in full: now, or when the last of the balance is taken (POST orders/:id/payments).
+      if (owed === 0) await awardPoints(orderId, c);
     }
     return { ok: true, stage };
   };

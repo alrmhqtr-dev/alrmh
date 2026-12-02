@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { date, methodLabel, money, num, todayQatar } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, Tabs, TextArea, lastDays, openPrint, useToast, type Range } from '../ui';
+import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, Tabs, TextArea, lastDays, openPrint, useToast, type Range, confirmDelete } from '../ui';
 import { ItemPicker, type Pickable } from '../items';
 import { PayModal } from './Suppliers';
 
@@ -143,7 +143,7 @@ export function PurchaseForm() {
                   <td><Input data-testid={`po-qty-${i}`} type="number" min={0} step="any" value={l.qty} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)))} /></td>
                   <td><Input data-testid={`po-cost-${i}`} type="number" min={0} step="any" value={l.unitCost} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, unitCost: e.target.value } : x)))} /></td>
                   <td className="right num">{money((Number(l.qty) || 0) * (Number(l.unitCost) || 0))}</td>
-                  <td><button className="btn sm ghost" onClick={() => setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
+                  <td><button className="btn sm ghost del" onClick={async () => (await confirmDelete(t('this line', 'هذا السطر'))) && setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
                 </tr>
               ))}
             </tbody>

@@ -91,8 +91,8 @@ h3, h2.h3 { font-size: 15px; line-height: 22px; }
 .empty { padding: 32px; text-align: center; color: var(--muted); }
 
 /* buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; background: var(--inverse); color: #fff; font-weight: 500; cursor: pointer; white-space: nowrap; }
-.btn:hover { background: var(--inverse-soft); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; background: var(--blue); color: #fff; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--blue-strong); }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.secondary { background: #fff; color: var(--text); border-color: var(--border); }
 .btn.secondary:hover { border-color: var(--inverse); }
@@ -127,7 +127,7 @@ textarea.input { height: auto; min-height: 84px; padding: 10px 12px; resize: ver
 .check input { width: 16px; height: 16px; accent-color: var(--inverse); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.chip.on { background: var(--inverse); border-color: var(--inverse); color: #fff; }
+.chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .error-text { color: var(--error); font-size: 12.5px; }
 .note { background: var(--subtle); border-radius: var(--r-md); padding: 12px 14px; color: var(--text-2); font-size: 13px; }
 .note.gold { background: var(--gold-soft); color: var(--gold-ink); }
@@ -231,7 +231,7 @@ td.center, th.center { text-align: center; }
 .calc .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; direction: ltr; }
 .calc .keys button { height: 40px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-size: 15px; }
 .calc .keys button.op { background: var(--subtle); }
-.calc .keys button.eq { background: var(--inverse); color: #fff; }
+.calc .keys button.eq { background: var(--blue); color: #fff; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-weight: 500; font-size: 13px; white-space: nowrap; }
 .pill.ok { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
 .pill.warn { border-color: var(--gold); color: var(--gold-ink); background: var(--gold-soft); }
@@ -470,12 +470,31 @@ tr.late td .muted, tr.late td .secondary { color: #a3302f; }
 .order-sheet .sheet-stage { display: flex; align-items: center; gap: 1.4mm; font-size: 9pt; font-weight: 600; line-height: 1.15; white-space: nowrap; }
 .order-sheet .sheet-box { width: 4.5mm; height: 4.5mm; border: 1.5px solid #000; border-radius: 1mm; flex: none; background: #fff; }
 
-/* Cloth choice: a search box above the list. */
-.cloth-pick { display: grid; gap: 6px; }
-.cloth-search { position: relative; }
-.cloth-search svg { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.cloth-search .input { padding-inline-start: 32px; }
+/* Cloth choice: a search icon in front of the list; the search opens in the list's place with the matches under it. */
+.cloth-pick { display: flex; gap: 6px; align-items: flex-start; position: relative; }
+.cloth-pick > select, .cloth-find-box { flex: 1; min-width: 0; }
+.cloth-find { height: 40px; width: 40px; flex: none; }
+.cloth-find.on { border-color: var(--inverse); }
+.cloth-find-box { position: relative; }
+.cloth-hits { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 30; list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow-y: auto; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(11, 11, 11, .12); }
+.cloth-hits button { display: block; width: 100%; text-align: start; padding: 8px 10px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--text); }
+.cloth-hits button:hover, .cloth-hits button:focus-visible { background: var(--subtle); outline: none; }
+.cloth-hits .cloth-none { padding: 8px 10px; font-size: 13px; color: var(--error); }
 
 /* A list's total row for the period chosen. */
 tfoot tr.total-row td { font-weight: 700; border-top: 2px solid var(--border); background: var(--subtle); }
 tfoot tr.total-row td.num { white-space: nowrap; }
+
+/* Deleting: red icons and buttons, and a red Delete in the question that comes first. */
+.btn.del { color: var(--error); }
+.btn.del:hover:not(:disabled) { background: var(--error-soft); border-color: var(--error); color: var(--error); }
+.btn.danger-solid { background: var(--error); border-color: var(--error); color: #fff; }
+.btn.danger-solid:hover:not(:disabled) { background: #a52121; border-color: #a52121; }
+
+/* The checkout's subtotal and total: a blue box. */
+.sum-box { background: var(--blue-soft); border: 1px solid #a9c3ec; border-radius: var(--r-md); padding: 10px 12px; color: var(--blue-strong); }
+.sum-box .secondary, .sum-box .muted { color: var(--blue-strong); }
+.sum-box .sum-row.total { color: var(--blue-strong); }
+
+/* Amber: something to act on (a balance still due, a refund owed). */
+.note.amber { background: #fff4de; color: #7a4a00; border: 1px solid #f2c26b; }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Award, Pencil, Plus, Ruler, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -30,6 +30,7 @@ type Detail = {
 
 export default function CustomerDetail() {
   const { id = '' } = useParams();
+  const nav = useNavigate();
   const { can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -141,8 +142,8 @@ export default function CustomerDetail() {
               <table>
                 <tbody>
                   {c.orders.map((o) => (
-                    <tr key={o.id}>
-                      <td><Link className="strong" to={`/orders/${o.id}`}>#{o.number}</Link></td>
+                    <tr key={o.id} className="click" onClick={() => nav(`/orders/${o.id}`)} data-testid={`customer-order-${o.number}`}>
+                      <td className="strong">#{o.number}</td>
                       <td><StageBadge stage={o.stage} /></td>
                       <td className="small">{channelLabel(o.channel)}</td>
                       <td className="small">{date(o.created_at)}</td>

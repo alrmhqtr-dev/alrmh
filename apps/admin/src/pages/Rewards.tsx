@@ -5,7 +5,7 @@ import { api, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
 import { useAuth } from '../lib/auth';
 import { date, money, num } from '../lib/format';
-import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave } from '../ui';
+import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave, confirmDelete } from '../ui';
 
 type Tier = { id: string; name_en: string; name_ar: string; min_points: number; points_per_product: number; points_per_thobe: number; colour: string; customers: number };
 type Coupon = { code: string; percent: number; max_discount: number | null; starts_at: string | null; expires_at: string | null; active: boolean; uses: number; per_customer_limit: number | null; max_uses: number | null; min_subtotal: number | null };
@@ -145,8 +145,8 @@ export default function Rewards() {
           footer={
             <>
               {!tier.isNew && tier.min_points !== 0 ? (
-                <button className="btn ghost" style={{ marginInlineEnd: 'auto', color: 'var(--error)' }} data-testid="tier-delete" disabled={deleteTier.isPending} onClick={() => confirm(t(`Remove the ${tier.name_en} tier? Customers in it move to the tier below.`, `حذف فئة ${L(tier)}؟ ينتقل عملاؤها إلى الفئة الأدنى.`)) && deleteTier.mutate(tier.id!)}>
-                  <Trash2 size={14} /> Remove
+                <button className="btn ghost del" style={{ marginInlineEnd: 'auto' }} data-testid="tier-delete" disabled={deleteTier.isPending} onClick={async () => (await confirmDelete(t(`the ${tier.name_en} tier`, `فئة ${L(tier)}`), t('Customers in it move to the tier below.', 'ينتقل عملاؤها إلى الفئة الأدنى.'))) && deleteTier.mutate(tier.id!)}>
+                  <Trash2 size={14} /> {t('Delete', 'حذف')}
                 </button>
               ) : null}
               <button className="btn secondary" onClick={() => setTier(null)}>{t('Cancel', 'إلغاء')}</button>

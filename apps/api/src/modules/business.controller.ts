@@ -104,7 +104,7 @@ export class BusinessController {
         return `<tr><td>${label}${i.discount > 0 ? `<br><small>${t('Discount', 'خصم')} −${qar(i.discount)}</small>` : ''}</td><td class="n">${i.qty}</td><td class="n">${qar(Number(i.unit_price) * i.qty)}</td></tr>`;
       })
       .join('');
-    // With a discount: the original price, the discount (on items and on the sale together), then the total.
+    // With a discount: the subtotal and the discount; then the total, what was paid (0 when nothing was) and the balance when not paid in full.
     const original = r.items.reduce((a: number, i: any) => a + Number(i.unit_price) * i.qty, 0);
     const discount = r.items.reduce((a: number, i: any) => a + Number(i.discount || 0), 0) + Number(r.discount || 0);
     const row = (label: string, v: number, strong = false) => `<tr class="${strong ? 'b' : ''}"><td colspan="2">${label}</td><td class="n">${qar(v)}</td></tr>`;
@@ -129,14 +129,14 @@ ${company.tax_number ? `<div class="c">${t('Tax number', 'الرقم الضري�
 ${r.customer_name ? `<div class="meta"><span>${esc(r.customer_name)}</span><span>${esc(r.phone ?? '')}</span></div>` : ''}
 ${r.stage === 'cancelled' ? `<p class="c"><span class="badge">${t('Cancelled', 'ملغاة')}</span></p>` : ''}
 <table><tr><td><small>${t('Item', 'الصنف')}</small></td><td class="n"><small>${t('Qty', 'الكمية')}</small></td><td class="n"><small>${t('QAR', 'ر.ق')}</small></td></tr>${lines}
-${discount > 0 ? row(t('Original price', 'السعر الأصلي'), original) : ''}
+${discount > 0 ? row(t('Subtotal', 'المجموع'), original) : ''}
 ${discount > 0 ? row(t('Discount', 'الخصم'), -discount) : ''}
 ${r.service_charge > 0 ? row(t('Service', 'الخدمة'), r.service_charge) : ''}
 ${r.delivery_fee > 0 ? row(t('Delivery', 'التوصيل'), r.delivery_fee) : ''}
 ${r.points_used > 0 ? row(t('Points used', 'النقاط المستخدمة'), -r.points_used) : ''}
 ${row(t('Total', 'الإجمالي'), r.total, true)}
 ${r.invoice.show_tax && r.tax > 0 ? `<tr><td colspan="2"><small>${t('Includes tax', 'شامل الضريبة')}</small></td><td class="n"><small>${qar(r.tax)}</small></td></tr>` : ''}
-${r.payments.map((p: any) => row(`${t('Paid', 'مدفوع')} · ${(METHODS[p.provider] ?? [p.provider, p.provider])[ar ? 1 : 0]}`, p.amount)).join('')}
+${r.payments.length ? r.payments.map((p: any) => row(`${t('Paid', 'مدفوع')} · ${(METHODS[p.provider] ?? [p.provider, p.provider])[ar ? 1 : 0]}`, p.amount)).join('') : row(t('Paid', 'المدفوع'), 0)}
 ${r.refunded > 0 ? row(t('Refunded', 'مسترد'), -r.refunded) : ''}
 ${r.balance > 0 ? row(t('Balance due', 'المبلغ المتبقي'), r.balance, true) : ''}
 </table>

@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { date, methodLabel, money, todayQatar } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, lastDays, useToast, type Range } from '../ui';
+import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, lastDays, useToast, type Range, confirmDelete } from '../ui';
 
 export default function Expenses() {
   const { can, staff } = useAuth();
@@ -72,7 +72,7 @@ export default function Expenses() {
                   <td className="small">{e.note ?? '—'}</td>
                   <td className="small">{e.staff_name}</td>
                   <td className="right num">{money(e.amount)}</td>
-                  <td className="right">{can('expenses') ? <button className="btn sm ghost" aria-label={t('Delete', 'حذف')} onClick={() => confirm(t('Delete this expense?', 'حذف هذا المصروف؟')) && del.mutate(e.id)}><Trash2 size={14} /></button> : null}</td>
+                  <td className="right">{can('expenses') ? <button className="btn sm ghost del" aria-label={t('Delete', 'حذف')} onClick={async () => (await confirmDelete(t('this expense', 'هذا المصروف'))) && del.mutate(e.id)}><Trash2 size={14} /></button> : null}</td>
                 </tr>
               ))}
             </tbody>

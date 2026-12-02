@@ -6,7 +6,7 @@ import { api, errorMessage, mediaUrl, shrinkImage, uploadImage } from '../lib/ap
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { money, num } from '../lib/format';
-import { Empty, Field, Input, Loading, Modal, PageHead, SearchBox, Select, TextArea, useToast, confirmSave } from '../ui';
+import { Empty, Field, Input, Loading, Modal, PageHead, SearchBox, Select, TextArea, useToast, confirmSave, confirmDelete } from '../ui';
 import { ReceiveModal, StockHistory, type ReceiveItem } from './Stock';
 import { productTools } from '../nav';
 
@@ -258,7 +258,7 @@ function ProductModal({ item, categories, onClose }: { item: Partial<Product>; c
           {v.image_url ? <img data-testid="photo-preview" src={mediaUrl(v.image_url)} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: '1px solid #e8e2d6' }} /> : <div className="small muted" style={{ width: 72, height: 72, borderRadius: 10, border: '1px dashed #cfc7b8', display: 'grid', placeItems: 'center' }}>{t('No photo', 'بدون صورة')}</div>}
           <input data-testid="photo-input" type="file" aria-label={t('Photo', 'الصورة')} accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {uploading ? <span className="small secondary">{t('Uploading…', 'جارٍ الرفع…')}</span> : null}
-          {v.image_url && !uploading ? <button type="button" className="btn sm secondary" onClick={() => set('image_url', null)}>{t('Remove', 'إزالة')}</button> : null}
+          {v.image_url && !uploading ? <button type="button" className="btn sm secondary del" onClick={async () => (await confirmDelete(t('the picture', 'الصورة'))) && set('image_url', null)}>{t('Remove', 'إزالة')}</button> : null}
         </div>
       </Field>
       <div className="row wrap" style={{ gap: 18 }}>

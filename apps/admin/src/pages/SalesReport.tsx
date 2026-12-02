@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Printer } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
@@ -31,6 +31,7 @@ const monthOf = (d: string): Range => {
  * by branch and by channel.
  */
 export default function SalesReport() {
+  const nav = useNavigate();
   const today = todayQatar();
   const [range, setRange] = useState<Range>(monthOf(today));
   const [branch, setBranch] = useState('');
@@ -163,8 +164,8 @@ export default function SalesReport() {
                 <thead><tr><th>{t('Sale', 'الفاتورة')}</th><th>{t('Date', 'التاريخ')}</th><th>{t('Customer', 'العميل')}</th><th>{t('By', 'بواسطة')}</th><th className="right">{t('Original price', 'السعر الأصلي')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Total', 'الإجمالي')}</th></tr></thead>
                 <tbody>
                   {d.discounts.map((o) => (
-                    <tr key={o.id}>
-                      <td><Link to={`/orders/${o.id}`} className="strong num">#{o.number}</Link><div className="small muted">{channelLabel(o.channel)}</div></td>
+                    <tr key={o.id} className="click" onClick={() => nav(`/orders/${o.id}`)}>
+                      <td><span className="strong num">#{o.number}</span><div className="small muted">{channelLabel(o.channel)}</div></td>
                       <td className="small">{date(o.created_at)}</td>
                       <td><bdi>{o.customer ?? t('Walk-in', 'زبون')}</bdi></td>
                       <td className="small">{o.staff ?? '—'}</td>

@@ -11,11 +11,9 @@ import './styles.css';
 import { AuthProvider, useAuth, type Perm } from './lib/auth';
 import { api, errorMessage } from './lib/api';
 import { L, t, useLang } from './lib/i18n';
-import { date, todayQatar } from './lib/format';
 import { AlertsBell } from './alerts';
 import { ConfirmProvider, Field, Input, Loading, Modal, PageErrorBoundary, PageHead, Tiles, ToastProvider, useToast } from './ui';
 import { groups, quickNav, type NavGroup } from './nav';
-import { RegisterPill } from './register';
 import Home from './pages/Home';
 import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
@@ -47,7 +45,7 @@ import Roles from './pages/Roles';
 import Import from './pages/Import';
 import { ListPage } from './pages/ListPage';
 import { LISTS } from './lists';
-import { QUOTATIONS } from './lib/features';
+import { DRAFTS, QUOTATIONS } from './lib/features';
 import Print from './print/Print';
 
 function LangSwitch({ dark }: { dark?: boolean }) {
@@ -361,11 +359,9 @@ function Shell() {
           {can('pos') ? (
             <Link to="/pos" className="pill" data-testid="top-pos"><ShoppingCart size={15} /> {t('POS screen', 'شاشة البيع')}</Link>
           ) : null}
-          {can('pos') ? <RegisterPill /> : null}
           <Calc />
           <AlertsBell />
           <div className="spacer" />
-          <span className="date">{date(todayQatar())}</span>
           <InstallButton />
           <LangSwitch />
           <button className="linklike strong small" data-testid="top-account" onClick={() => setChangePassword(true)}>{shownName}</button>
@@ -392,8 +388,8 @@ function Shell() {
               <Route path="/roles" element={<Guard perms={['staff']}><Roles /></Guard>} />
               <Route path="/audit" element={<Guard perms={['audit']}><Audit /></Guard>} />
               <Route path="/sales" element={<Sales />} />
-              <Route path="/drafts" element={<Drafts kind="draft" />} />
-              <Route path="/quotations" element={QUOTATIONS ? <Drafts kind="quotation" /> : <Navigate to="/drafts" replace />} />
+              <Route path="/drafts" element={DRAFTS ? <Drafts kind="draft" /> : <Navigate to="/sales" replace />} />
+              <Route path="/quotations" element={QUOTATIONS ? <Drafts kind="quotation" /> : <Navigate to={DRAFTS ? '/drafts' : '/sales'} replace />} />
               <Route path="/returns" element={<Returns />} />
               <Route path="/shipments" element={<Shipments />} />
               <Route path="/registers" element={<Registers />} />

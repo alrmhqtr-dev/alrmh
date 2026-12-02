@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Minus, Plus, Search, Shirt } from 'lucide-react';
+import { Minus, Plus, Search, Shirt, X } from 'lucide-react';
 import { mediaUrl } from './lib/api';
 import { money, num } from './lib/format';
 import { L, t } from './lib/i18n';
@@ -73,7 +73,6 @@ export function MetresInput({ value, onChange, testid, label }: { value: string;
   );
 }
 
-/** The cloth list: name, price per metre and metres in stock. */
 /** Cloth names compared without case, Arabic letter forms or spaces, so "japanese", "Japanese Cotton" and "قطن ياباني" all find it. */
 const fold = (v: string) =>
   v
@@ -84,44 +83,64 @@ const fold = (v: string) =>
     .replace(/[\u064B-\u0652]/g, '')
     .replace(/\s+/g, '');
 
-/** The cloth list with a search box: type part of the name (English or Arabic) or the code to narrow the list; Enter picks the first match. */
+const clothLabel = (f: Cloth) => `${L(f)} · ${money(f.price)}/${t('m', 'م')}${f.stock != null ? ` · ${num(f.stock)} ${t('m in stock', 'م في المخزون')}` : ''}`;
+
+/**
+ * The cloth list, with a search icon in front of it. The icon swaps the list for a search field of the
+ * same size, with the matches under it (English or Arabic name, or the code); Enter or a click picks one,
+ * Esc goes back to the list.
+ */
 export function ClothSelect({ cloths, value, onChange, testid }: { cloths: Cloth[]; value: string; onChange: (c: Cloth | undefined) => void; testid: string }) {
+  const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
   const needle = fold(q);
   const found = needle ? cloths.filter((c) => fold(`${c.name_en} ${c.name_ar} ${c.sku ?? ''}`).includes(needle)) : cloths;
-  // The chosen cloth stays in the list while searching for another.
-  const shown = value && !found.some((c) => c.id === value) ? [...cloths.filter((c) => c.id === value), ...found] : found;
+  const close = () => { setSearching(false); setQ(''); };
+  const pick = (c: Cloth) => { onChange(c); close(); };
   return (
     <Field label={t('Cloth', 'القماش')}>
       <div className="cloth-pick">
-        <div className="cloth-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            className="input"
-            type="search"
-            data-testid={`${testid}-search`}
-            aria-label={t('Search cloth', 'ابحث عن القماش')}
-            placeholder={t('Search cloth by name or code', 'ابحث عن القماش بالاسم أو الرمز')}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && found.length) {
-                e.preventDefault();
-                onChange(found[0]);
-                setQ('');
-              }
-            }}
-          />
-        </div>
-        <select className="input" data-testid={testid} aria-label={t('Cloth', 'القماش')} value={value} onChange={(e) => { onChange(cloths.find((c) => c.id === e.target.value)); setQ(''); }}>
-          <option value="">{needle ? t(`Choose… (${found.length} found)`, `اختر… (${found.length})`) : t('Choose…', 'اختر…')}</option>
-          {shown.map((f) => (
-            <option key={f.id} value={f.id}>
-              {L(f)} · {money(f.price)}/{t('m', 'م')}{f.stock != null ? ` · ${num(f.stock)} ${t('m in stock', 'م في المخزون')}` : ''}
-            </option>
-          ))}
-        </select>
-        {needle && !found.length ? <div className="small tone-error" data-testid={`${testid}-none`}>{t('No cloth matches that search.', 'لا يوجد قماش بهذا الاسم.')}</div> : null}
+        <button
+          type="button"
+          className={`btn secondary icon-btn cloth-find ${searching ? 'on' : ''}`}
+          data-testid={`${testid}-find`}
+          aria-label={searching ? t('Back to the cloth list', 'العودة إلى قائمة الأقمشة') : t('Search cloth', 'ابحث عن القماش')}
+          title={searching ? t('Back to the cloth list', 'العودة إلى قائمة الأقمشة') : t('Search cloth', 'ابحث عن القماش')}
+          aria-expanded={searching}
+          onClick={() => (searching ? close() : setSearching(true))}
+        >
+          {searching ? <X size={16} /> : <Search size={16} />}
+        </button>
+        {searching ? (
+          <div className="cloth-find-box">
+            <input
+              className="input"
+              type="search"
+              autoFocus
+              data-testid={`${testid}-search`}
+              aria-label={t('Search cloth', 'ابحث عن القماش')}
+              placeholder={t('Name or code', 'الاسم أو الرمز')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') { e.preventDefault(); close(); }
+                if (e.key === 'Enter' && found.length) { e.preventDefault(); pick(found[0]); }
+              }}
+            />
+            <ul className="cloth-hits" role="listbox" aria-label={t('Cloths found', 'الأقمشة الموجودة')} data-testid={`${testid}-hits`}>
+              {found.length ? found.slice(0, 30).map((c) => (
+                <li key={c.id} role="option" aria-selected={c.id === value}>
+                  <button type="button" data-testid={`${testid}-hit-${c.id}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>{clothLabel(c)}</button>
+                </li>
+              )) : <li className="cloth-none" data-testid={`${testid}-none`}>{t('No cloth matches that search.', 'لا يوجد قماش بهذا الاسم.')}</li>}
+            </ul>
+          </div>
+        ) : (
+          <select className="input" data-testid={testid} aria-label={t('Cloth', 'القماش')} value={value} onChange={(e) => onChange(cloths.find((c) => c.id === e.target.value))}>
+            <option value="">{t('Choose…', 'اختر…')}</option>
+            {cloths.map((f) => <option key={f.id} value={f.id}>{clothLabel(f)}</option>)}
+          </select>
+        )}
       </div>
     </Field>
   );

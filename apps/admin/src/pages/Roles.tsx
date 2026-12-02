@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
-import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave } from '../ui';
+import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave, confirmDelete } from '../ui';
 
 export const PERM_TEXT: Record<string, [string, string, string, string]> = {
   pos: ['Sell at the counter', 'البيع في نقطة البيع', 'Sales, drafts, own cash register, balance payments', 'المبيعات والمسودات وصندوقه والدفعات المتبقية'],
@@ -80,7 +80,7 @@ export default function Roles() {
           wide
           footer={
             <>
-              {edit.id && !edit.builtin ? <button className="btn danger" onClick={() => del.mutate()}>{t('Delete', 'حذف')}</button> : null}
+              {edit.id && !edit.builtin ? <button className="btn danger" data-testid="role-delete" onClick={async () => (await confirmDelete(t(`the ${edit.name_en} role`, `دور ${edit.name_ar}`))) && del.mutate()}>{t('Delete', 'حذف')}</button> : null}
               <div className="grow" />
               <button className="btn secondary" onClick={() => setEdit(null)}>{t('Cancel', 'إلغاء')}</button>
               <button className="btn" data-testid="role-save" disabled={!edit.name_en || !edit.name_ar || save.isPending} onClick={async () => (!edit.id || (await confirmSave())) && save.mutate()}>{t('Save', 'حفظ')}</button>

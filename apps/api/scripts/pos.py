@@ -100,14 +100,26 @@ check("deposit: thobes start at Taking measurements", sql(f"select stage from or
 for st in ["cutting", "stitching", "quality", "ready"]:
     call("POST", f"/admin/orders/{t['orderId']}/stage", {"stage": st}, owner)
 s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/stage", {"stage": "delivered"}, owner)
-check("deposit: can't hand over until the balance is paid", s == 400 and r.get("code") == "balance_due", r)
+pts0 = int(sql(f"select coalesce(sum(points),0) from points_ledger where customer_id = '{cust['id']}'"))
+od = call("GET", f"/admin/orders/{t['orderId']}", token=owner)[1]
+check("deposit: can be marked Done with the balance still owed; the balance stays, no points yet",
+      s == 201 and sql(f"select stage from orders where id = '{t['orderId']}'") == "delivered" and od["balance"] == t["balance"] and pts0 == 0, (s, r, od.get("balance"), pts0))
 s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/payments", {"method": "card", "amount": t["balance"] + 1}, cashier)
 check("deposit: can't take more than is due", s == 400 and r.get("code") == "more_than_due", r)
 s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/payments", {"method": "card", "amount": t["balance"]}, cashier)
-check("deposit: balance paid at pickup", s == 201 and r["balance"] == 0, r)
-s, _, _ = call("POST", f"/admin/orders/{t['orderId']}/stage", {"stage": "delivered"}, owner)
+check("deposit: balance paid after it was collected", s == 201 and r["balance"] == 0, r)
 pts = int(sql(f"select coalesce(sum(points),0) from points_ledger where customer_id = '{cust['id']}'"))
-check("deposit: collected, points earned", s == 201 and pts == q["pointsToEarn"] and pts > 0, pts)
+check("deposit: points earned once the balance is paid", pts == q["pointsToEarn"] and pts > 0, pts)
+
+# ---- refunds and the balance ----
+# A refund without a return (Record refund) puts the money back on the balance; it can be taken again.
+s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/refunds", {"amount": 100, "method": "card"}, owner)
+od = call("GET", f"/admin/orders/{t['orderId']}", token=owner)[1]
+check("refund: a refund without a return is owed again (balance 100)", s == 201 and od["balance"] == 100 and od["refunded"] == 100, (s, r, od.get("balance")))
+sl = call("GET", f"/admin/sales?q={t['number']}&from=2020-01-01&to=2099-12-31", token=owner)[1]
+check("refund: the Sales list shows the same balance", sl["rows"][0]["balance"] == 100 and sl["totals"]["balance"] == 100, sl["rows"][0].get("balance"))
+s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/payments", {"method": "cash", "amount": 100}, cashier)
+check("refund: that balance can be taken again", s == 201 and r["balance"] == 0, r)
 
 # ---- nothing paid now: the whole sale stays as the balance; two cloths made to the same measurements ----
 fab2 = call("GET", "/admin/catalogue", token=owner)[1]["fabrics"][1]
@@ -132,7 +144,7 @@ s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "walkInName": "Visi
 check("no payment: a walk-in still pays in full", s == 400 and r.get("code") == "payment_short", r)
 ctok = login(phone)
 app_order = call("GET", f"/orders/{t['orderId']}", token=ctok)[1]
-check("app: the customer sees the counter order, paid in full", app_order["number"] == t["number"] and app_order["balance"] == 0 and app_order["paid"] == q["total"], app_order.get("balance"))
+check("app: the customer sees the counter order, paid in full", app_order["number"] == t["number"] and app_order["balance"] == 0 and round(app_order["paid"] - app_order["refunded"], 2) == q["total"], app_order.get("balance"))
 
 # ---- points, groups and automatic discounts -----------------------------------------------
 s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 1}], "customerId": cust["id"], "points": pts}, "payments": [{"method": "cash", "amount": 100 - pts}]}, cashier)
@@ -192,6 +204,7 @@ mgr = staff(f"mgr{run}@alrmh.qa", mgr_pw)
 call("POST", "/admin/pos/register/open", {"branchId": b1, "openingCash": 100}, mgr)
 s, r, _ = call("POST", f"/admin/orders/{w['orderId']}/returns", {"lines": [{"itemId": item["id"], "qty": 1}], "method": "cash", "restock": True}, mgr)
 check("returns: refund for one of two and back on the shelf", s == 201 and r["amount"] == 100 and level() == before + 1, r)
+check("returns: items returned with the money back leave nothing owed", call("GET", f"/admin/orders/{w['orderId']}", token=owner)[1]["balance"] == 0)
 s, r, _ = call("POST", f"/admin/orders/{w['orderId']}/returns", {"lines": [{"itemId": item["id"], "qty": 2}], "method": "cash"}, mgr)
 check("returns: can't return more than was bought", s == 400 and r.get("code") == "invalid_return_qty", r)
 

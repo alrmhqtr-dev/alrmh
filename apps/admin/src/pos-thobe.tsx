@@ -4,7 +4,7 @@ import { Plus, Ruler, Trash2 } from 'lucide-react';
 import { api, errorMessage } from './lib/api';
 import { date, money, num, phone, RELATION } from './lib/format';
 import { t } from './lib/i18n';
-import { Field, Input, Loading, Select, TextArea, useToast } from './ui';
+import { Field, Input, Loading, Select, TextArea, useToast, confirmDelete } from './ui';
 import { ClothSelect, MetresInput, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type StyleNotes, type StyleOptions } from './thobe-options';
 import { MeasureScreen, styleNotesOf, type Measurement } from './measure';
 
@@ -181,7 +181,7 @@ export function ThobeDesk({
                   <MetresInput value={r.metres} onChange={(v) => setRow(r.key, { metres: v })} testid={`thobe-metres${id}`} />
                   <Field label={t('Thobes', 'عدد الثياب')}><Input data-testid={`thobe-qty${id}`} style={{ width: 84 }} type="number" min={1} max={50} value={r.qty} onChange={(e) => setRow(r.key, { qty: e.target.value })} /></Field>
                   {rows.length > 1 ? (
-                    <button type="button" className="btn sm ghost cloth-row-remove" data-testid={`thobe-cloth-remove-${i}`} aria-label={t('Remove this cloth', 'حذف هذا القماش')} title={t('Remove this cloth', 'حذف هذا القماش')} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 size={15} /></button>
+                    <button type="button" className="btn sm ghost del cloth-row-remove" data-testid={`thobe-cloth-remove-${i}`} aria-label={t('Remove this cloth', 'حذف هذا القماش')} title={t('Remove this cloth', 'حذف هذا القماش')} onClick={async () => (await confirmDelete(t('this cloth', 'هذا القماش'))) && setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 size={15} /></button>
                   ) : null}
                 </div>
                 {cloth && validMetres(r.metres) ? (

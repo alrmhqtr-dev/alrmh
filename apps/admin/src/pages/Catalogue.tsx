@@ -6,7 +6,7 @@ import { api, errorMessage, mediaUrl, shrinkImage, uploadImage } from '../lib/ap
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { money, num } from '../lib/format';
-import { Field, Input, Loading, Modal, PageHead, Select, Tabs, useConfirm, useToast } from '../ui';
+import { Field, Input, Loading, Modal, PageHead, Select, Tabs, useConfirm, useToast, confirmDelete } from '../ui';
 import { ReceiveModal, type ReceiveItem } from './Stock';
 
 type Product = { id: string; category: string; name_en: string; name_ar: string; description_en: string; description_ar: string; price: number; sizes: string[]; image_url: string | null; active: boolean };
@@ -245,7 +245,7 @@ export function EditModal({ kind, item, cat, onClose }: { kind: Kind; item: any 
               }}
             />
             {uploading ? <span className="small secondary">{t('Uploading…', 'جارٍ الرفع…')}</span> : null}
-            {v.image_url && !uploading ? <button type="button" className="btn sm secondary" onClick={() => set('image_url', null)}>{t('Remove', 'إزالة')}</button> : null}
+            {v.image_url && !uploading ? <button type="button" className="btn sm secondary del" onClick={async () => (await confirmDelete(t('the picture', 'الصورة'))) && set('image_url', null)}>{t('Remove', 'إزالة')}</button> : null}
           </div>
         </Field>
       ) : null}

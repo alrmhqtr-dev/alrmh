@@ -53,6 +53,7 @@ type Detail = {
   photos: { id: string; caption: string | null; url: string; created_at: string }[];
   returns: { id: string; number: string; amount: number; method: string; created_at: string; staff_name: string | null }[];
   refunded: number;
+  returned?: number;
   stages: string[];
 };
 
@@ -148,21 +149,16 @@ export default function OrderDetail() {
         <button className="btn secondary" onClick={() => openPrint(`receipt/${o.id}`)}><Receipt size={16} /> {t('Receipt', 'إيصال')}</button>
         {isThobe ? <button className="btn secondary" data-testid="print-thobe-sheet" onClick={() => openPrint(`order/${o.id}`)}><Printer size={16} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button> : null}
         {invoice ? <Link className="btn ghost" to={`/orders/${o.id}`}>{t('Open the order', 'فتح الطلب')}</Link> : null}
-        {next && can('workshop') && !invoice ? (
-          <button className="btn stage" data-testid="detail-advance" disabled={move.isPending || (next === 'delivered' && o.balance > 0)} title={next === 'delivered' && o.balance > 0 ? t('Take the balance first', 'استلم المتبقي أولًا') : undefined} onClick={async () => (await confirmSave({ title: t(`Move #${o.number} to ${stageLabel(next, isThobe)}?`, `نقل الطلب #${o.number} إلى ${stageLabel(next, isThobe)}؟`), message: t('The customer will be notified.', 'سيتم إبلاغ العميل.'), ok: t('Move', 'نقل') })) && move.mutate(next)}>
-            {t('Move to', 'نقل إلى')} {stageLabel(next, isThobe)} <ArrowRight size={16} className="flip-rtl" />
-          </button>
-        ) : null}
       </PageHead>
 
       {o.balance > 0 && o.stage !== 'cancelled' ? (
-        <div className="note pay row spread wrap" data-testid="balance-due">
-          <span>{t('Balance due', 'المبلغ المتبقي')}: <b className="num">{money(o.balance)}</b> · {t(`paid ${money(o.paid)} of ${money(o.total)}`, `دُفع ${money(o.paid)} من ${money(o.total)}`)}</span>
+        <div className="note amber row spread wrap" data-testid="balance-due">
+          <span>{t('Balance due', 'المبلغ المتبقي')}: <b className="num">{money(o.balance)}</b> · {t(`paid ${money(o.paid - o.refunded)} of ${money(o.total - (o.returned ?? 0))}`, `دُفع ${money(o.paid - o.refunded)} من ${money(o.total - (o.returned ?? 0))}`)}{o.refunded > 0 ? <span className="small"> · {t(`${money(o.refunded)} refunded`, `رُدّ ${money(o.refunded)}`)}</span> : null}</span>
           {can('pos') ? <button className="btn sm pay" data-testid="take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button> : null}
         </div>
       ) : null}
       {o.stage === 'cancelled' && refundable > 0 ? (
-        <div className="note gold" data-testid="refund-due">{t(`Refund due: ${money(refundable)}. Refund the customer, then record it here so they are told.`, `مبلغ مستحق للرد: ${money(refundable)}. رُدّه للعميل ثم سجّله هنا ليُبلّغ.`)}</div>
+        <div className="note amber" data-testid="refund-due">{t(`Refund due: ${money(refundable)}. Refund the customer, then record it here so they are told.`, `مبلغ مستحق للرد: ${money(refundable)}. رُدّه للعميل ثم سجّله هنا ليُبلّغ.`)}</div>
       ) : null}
 
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(280px, 1fr)', alignItems: 'start' }}>
@@ -223,7 +219,14 @@ export default function OrderDetail() {
             </div>
           ) : null}
           {invoice ? null : <div className="card pad" data-testid="order-stages">
-            <div className="overline" style={{ marginBottom: 10 }}>{t('Stages', 'المراحل')}</div>
+            <div className="row spread" style={{ marginBottom: 10 }}>
+              <div className="overline">{t('Stages', 'المراحل')}</div>
+              {next && can('workshop') ? (
+                <button className="btn stage" data-testid="detail-advance" disabled={move.isPending} onClick={async () => (await confirmSave({ title: t(`Move #${o.number} to ${stageLabel(next, isThobe)}?`, `نقل الطلب #${o.number} إلى ${stageLabel(next, isThobe)}؟`), message: t('The customer will be notified.', 'سيتم إبلاغ العميل.') + (next === 'delivered' && o.balance > 0 ? t(` ${money(o.balance)} is still owed and stays on the order.`, ` يتبقى ${money(o.balance)} ويبقى على الطلب.`) : ''), ok: t('Move', 'نقل') })) && move.mutate(next)}>
+                  {t('Move to', 'نقل إلى')} {stageLabel(next, isThobe)} <ArrowRight size={16} className="flip-rtl" />
+                </button>
+              ) : null}
+            </div>
             <div className="timeline">
               {o.events.map((e, i) => (
                 <div key={i} className="tl-item">
@@ -274,7 +277,8 @@ export default function OrderDetail() {
           <div className="card pad stack pay-card" style={{ gap: 8 }} data-testid="order-payment">
             <div className="overline">{t('Payment', 'الدفع')}</div>
             {[
-              [t('Subtotal', 'المجموع'), money(o.subtotal)],
+              // The subtotal only when something is taken off or added; otherwise the total says it all.
+              ...(o.discount || o.points_used || o.delivery_fee || o.home_visit_fee || o.service_charge ? [[t('Subtotal', 'المجموع'), money(o.subtotal)]] : []),
               ...(o.delivery_fee ? [[t('Delivery', 'التوصيل'), money(o.delivery_fee)]] : []),
               ...(o.home_visit_fee ? [[t('Home visit', 'الزيارة المنزلية'), money(o.home_visit_fee)]] : []),
               ...(o.service_charge ? [[t('Service', 'الخدمة'), money(o.service_charge)]] : []),
@@ -306,7 +310,7 @@ export default function OrderDetail() {
                 <button className="btn sm secondary" data-testid="start-return" onClick={() => setReturnOpen({ qty: {}, method: o.payments.some((p) => p.provider === 'cash') ? 'cash' : o.payments[0]?.provider === 'card_machine' ? 'card' : 'sadad', restock: true, note: '' })}><RotateCcw size={13} /> {t('Return items', 'إرجاع أصناف')}</button>
               ) : null}
               {can('returns') && o.paid_at && refundable > 0 ? (
-                <button className="btn sm secondary" data-testid="record-refund" onClick={() => { setRefund({ amount: o.stage === 'cancelled' ? String(refundable) : '', reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'دفع المتبقي')}</button>
+                <button className="btn sm pay" data-testid="record-refund" onClick={() => { setRefund({ amount: o.stage === 'cancelled' ? String(refundable) : '', reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'دفع المتبقي')}</button>
               ) : null}
               {can('returns') && !['delivered', 'cancelled', 'out_for_delivery'].includes(o.stage) ? (
                 <button className="btn sm danger" onClick={() => setCancelOpen(true)}>{t('Cancel order', 'إلغاء الطلب')}</button>

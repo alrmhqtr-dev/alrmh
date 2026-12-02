@@ -3,7 +3,7 @@ import { Printer, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { t } from '../lib/i18n';
 import { money } from '../lib/format';
-import { Empty, Input, PageHead, openPrint } from '../ui';
+import { Empty, Input, PageHead, openPrint, confirmDelete } from '../ui';
 import { ItemPicker, type Pickable } from '../items';
 
 export const LABELS_KEY = 'alrmh.admin.labels';
@@ -33,7 +33,7 @@ export default function Labels() {
                   <td className="num small">{l.sku}</td>
                   <td className="right num">{money(l.price)}</td>
                   <td><Input type="number" min={1} max={500} value={l.count} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, count: e.target.value } : x)))} /></td>
-                  <td><button className="btn sm ghost" onClick={() => setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
+                  <td><button className="btn sm ghost del" onClick={async () => (await confirmDelete(t('this line', 'هذا السطر'))) && setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
                 </tr>
               ))}
             </tbody>

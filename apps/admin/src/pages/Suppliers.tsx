@@ -102,7 +102,7 @@ export function SupplierDetail() {
             <thead><tr><th>{t('Date', 'التاريخ')}</th><th>{t('Method', 'الطريقة')}</th><th>{t('For', 'عن')}</th><th>{t('Reference', 'المرجع')}</th><th>{t('By', 'بواسطة')}</th><th className="right">{t('Amount', 'المبلغ')}</th></tr></thead>
             <tbody>
               {d.payments.map((p: any) => (
-                <tr key={p.id}><td className="small">{date(p.paid_on)}</td><td className="small">{methodLabel(p.method)}</td><td className="small">{p.purchase_number ?? t('Account', 'الحساب')}</td><td className="small">{p.reference ?? '—'}</td><td className="small">{p.staff_name}</td><td className="right num">{money(p.amount)}</td></tr>
+                <tr key={p.id} className={p.purchase_id ? 'click' : undefined} onClick={p.purchase_id ? () => nav(`/purchases/${p.purchase_id}`) : undefined}><td className="small">{date(p.paid_on)}</td><td className="small">{methodLabel(p.method)}</td><td className="small">{p.purchase_number ?? t('Account', 'الحساب')}</td><td className="small">{p.reference ?? '—'}</td><td className="small">{p.staff_name}</td><td className="right num">{money(p.amount)}</td></tr>
               ))}
             </tbody>
           </table>

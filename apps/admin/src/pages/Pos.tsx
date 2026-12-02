@@ -7,13 +7,13 @@ import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { MEASURE_KEYS, date, measureLabel, methodLabel, money, money2, num, phone, RELATION } from '../lib/format';
 import { fill, receiptUrl, waLink, type Templates } from '../lib/whatsapp';
-import { Empty, Field, Input, Loading, Modal, Select, TextArea, openPrint, useToast } from '../ui';
+import { Empty, Field, Input, Loading, Modal, Select, TextArea, openPrint, useToast, confirmDelete } from '../ui';
 import { OpenRegisterForm, useRegister } from '../register';
 import { type Cloth, type Style } from '../thobe-options';
 import { type Measurement } from '../measure';
 import { ThobeDesk } from '../pos-thobe';
 import { CustomerStart } from '../pos-start';
-import { QUOTATIONS } from '../lib/features';
+import { DRAFTS, QUOTATIONS } from '../lib/features';
 import { CART_PRINT_KEY } from '../print/cart';
 
 type Items = {
@@ -71,7 +71,7 @@ function SaleCustomer({ customer, onChange }: { customer: Cust; onChange: () => 
   );
 }
 
-function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number; allowPartial: boolean; onClose: () => void; onPay: (p: { method: string; amount: number; reference?: string }[]) => void; busy: boolean }) {
+function PayModal({ total, allowPartial, onClose, onPay, onPrint, busy }: { total: number; allowPartial: boolean; onClose: () => void; onPay: (p: { method: string; amount: number; reference?: string }[]) => void; onPrint: (p: { method: string; amount: number }[]) => void; busy: boolean }) {
   const [amounts, setAmounts] = useState<Record<string, string>>({ cash: '', card: '', bank_transfer: '' });
   const [ref, setRef] = useState('');
   const given = Object.values(amounts).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -92,6 +92,10 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
       footer={
         <>
           <button className="btn secondary" onClick={onClose}>{t('Back', 'رجوع')}</button>
+          {/* The bill as it stands, with what is typed here as paid (nothing typed: paid 0). */}
+          <button className="btn secondary" data-testid="pay-print-receipt" onClick={() => onPrint(Object.entries(amounts).filter(([, v]) => Number(v) > 0).map(([method, v]) => ({ method, amount: Number(v) })))}>
+            <Printer size={16} /> {t('Print receipt', 'طباعة الإيصال')}
+          </button>
           <button
             className="btn pay"
             data-testid="pay-confirm"
@@ -199,7 +203,7 @@ export default function Pos() {
   const [addMember, setAddMember] = useState<{ name: string; relation: string; size: string } | null>(null);
   // Quotations are switched off for now (lib/features): /pos?mode=quotation opens a normal sale.
   const asked = (params.get('mode') as 'draft' | 'quotation' | null) ?? null;
-  const mode = asked === 'quotation' && !QUOTATIONS ? null : asked;
+  const mode = (asked === 'quotation' && !QUOTATIONS) || (asked === 'draft' && !DRAFTS) ? null : asked;
   const searchRef = useRef<HTMLInputElement>(null);
 
   // The register's branch is where this sale happens.
@@ -369,7 +373,7 @@ export default function Pos() {
   };
   const q = quote;
   /** Print the sale as it stands, before it's paid: the receipt, or the thobes drawn with their measurements. */
-  const printCart = (kind: 'receipt' | 'thobe') => {
+  const printCart = (kind: 'receipt' | 'thobe', paid: { method: string; amount: number }[] = []) => {
     if (!q) return;
     const br = data.branches.find((b) => b.id === branchId);
     const r = {
@@ -386,7 +390,8 @@ export default function Pos() {
         snapshot: { product: l.product, size: l.size, thobe: l.thobe, member: l.member, remarks: l.remarks },
       })),
       discount: q.orderDiscount, delivery_fee: q.deliveryFee, points_used: q.pointsUsed, total: q.total, tax: q.tax,
-      payments: [], refunded: 0, balance: 0,
+      payments: paid.map((p) => ({ provider: p.method, amount: p.amount })), refunded: 0,
+      balance: Math.max(0, Math.round((q.total - paid.reduce((a, p) => a + p.amount, 0)) * 100) / 100),
       expected_delivery: q.expectedDelivery, thobe_count: q.lines.filter((l: any) => l.kind === 'thobe').reduce((a: number, l: any) => a + l.qty, 0),
       measurements: family.filter((m) => m.latest).map((m) => ({ ...m.latest, member_id: m.id })),
       notes: notes || null,
@@ -493,7 +498,7 @@ export default function Pos() {
                         {/* With a discount the original price stays in view, then the discount, then what's due. */}
                         {ql?.discount > 0 ? <span className="num small muted strike" data-testid={`line-original-${i}`}>{money(ql.unitPrice * ql.qty)}</span> : null}
                         <span className="num strong" data-testid={`line-total-${i}`}>{ql ? money(ql.lineTotal) : '…'}</span>
-                        <button className="btn sm ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button>
+                        <button className="btn sm ghost del" data-testid={`cart-remove-${l.key}`} onClick={async () => (await confirmDelete(t('this item from the sale', 'هذا الصنف من الفاتورة'))) && setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button>
                       </div>
                     </div>
                   );
@@ -517,14 +522,14 @@ export default function Pos() {
             {quoteError ? <div className="note error">{quoteError}</div> : null}
             {q?.stockError ? <div className="note error">{errorMessage(new ApiError(q.stockError.code, 400, q.stockError))}</div> : null}
             {q ? (
-              <div className="stack" style={{ gap: 4 }}>
+              <div className="stack sum-box" style={{ gap: 4 }} data-testid="cart-sum">
                 {(() => {
-                  // The original price, every discount (on items and on the sale) together, then the total below.
+                  // With a discount: the subtotal (before discounts) and every discount together; then the total below.
                   const original = q.lines.reduce((a: number, l: any) => a + l.unitPrice * l.qty, 0);
                   const discount = q.lines.reduce((a: number, l: any) => a + (l.discount || 0), 0) + (q.orderDiscount || 0);
                   return (
                     <>
-                      <div className="sum-row"><span className="secondary">{t('Original price', 'السعر الأصلي')}</span><span data-testid="cart-original">{money(original)}</span></div>
+                      {discount > 0 ? <div className="sum-row"><span>{t('Subtotal', 'المجموع')}</span><span data-testid="cart-original">{money(original)}</span></div> : null}
                       {discount > 0 ? <div className="sum-row tone-ok"><span>{t('Discount', 'الخصم')}</span><span data-testid="cart-discount">−{money(discount)}</span></div> : null}
                     </>
                   );
@@ -539,14 +544,13 @@ export default function Pos() {
             ) : null}
             {q && lines.length ? (
               <div className="grid k2" style={{ gap: 8 }} data-testid="cart-print">
-                <button className="btn secondary" data-testid="print-cart-receipt" onClick={() => printCart('receipt')}><Printer size={16} /> {t('Print receipt', 'طباعة الإيصال')}</button>
                 {q.hasThobes ? <button className="btn secondary" data-testid="print-cart-thobe" onClick={() => printCart('thobe')}><Ruler size={16} /> {t('Print thobe', 'طباعة الثوب')}</button> : null}
               </div>
             ) : null}
-            <div className={QUOTATIONS ? 'grid k2' : 'grid'} style={{ gap: 8 }}>
-              <button className="btn secondary" data-testid="save-draft" disabled={!lines.length || save.isPending} onClick={() => save.mutate('draft')}>{t('Save draft', 'حفظ مسودة')}</button>
+            {DRAFTS || QUOTATIONS ? <div className={DRAFTS && QUOTATIONS ? 'grid k2' : 'grid'} style={{ gap: 8 }}>
+              {DRAFTS ? <button className="btn secondary" data-testid="save-draft" disabled={!lines.length || save.isPending} onClick={() => save.mutate('draft')}>{t('Save draft', 'حفظ مسودة')}</button> : null}
               {QUOTATIONS ? <button className="btn secondary" data-testid="save-quotation" disabled={!lines.length || save.isPending} onClick={() => save.mutate('quotation')}>{t('Quotation', 'عرض سعر')}</button> : null}
-            </div>
+            </div> : null}
             {mode !== 'draft' && mode !== 'quotation' ? (
               <button className="btn big-btn pay" data-testid="pay" disabled={!q || !customer || Boolean(quoteError) || Boolean(q.stockError) || Boolean(reg.data && !reg.data.open && reg.data.required)} onClick={() => setPaying(true)}>
                 {t('Pay', 'الدفع')} {q ? money(q.total) : ''}
@@ -574,7 +578,7 @@ export default function Pos() {
       ) : null}
       </>
       )}
-      {paying && q ? <PayModal total={q.total} allowPartial={Boolean(customer)} busy={sell.isPending} onClose={() => setPaying(false)} onPay={(p) => sell.mutate(p)} /> : null}
+      {paying && q ? <PayModal total={q.total} allowPartial={Boolean(customer)} busy={sell.isPending} onClose={() => setPaying(false)} onPay={(p) => sell.mutate(p)} onPrint={(p) => printCart('receipt', p)} /> : null}
     </div>
   );
 }

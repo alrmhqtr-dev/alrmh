@@ -118,14 +118,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 export const useToast = () => useContext(ToastContext);
 
-type ConfirmFn = (o?: { title?: string; message?: string; ok?: string }) => Promise<boolean>;
+type ConfirmFn = (o?: { title?: string; message?: string; ok?: string; danger?: boolean }) => Promise<boolean>;
 const ConfirmContext = createContext<ConfirmFn>(async () => true);
 /**
  * Asks before an edit is saved: "Save changes?" with Save and Cancel. Use it for changes to
  * something that already exists, not for creating something new.
  */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
-  const [ask, setAsk] = useState<{ title: string; message: string; ok: string; done: (v: boolean) => void } | null>(null);
+  const [ask, setAsk] = useState<{ title: string; message: string; ok: string; danger?: boolean; done: (v: boolean) => void } | null>(null);
   const confirm = useCallback<ConfirmFn>(
     (o) =>
       new Promise<boolean>((done) =>
@@ -133,6 +133,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           title: o?.title ?? t('Save changes?', 'حفظ التعديلات؟'),
           message: o?.message ?? t('The changes replace what was saved before.', 'ستحل التعديلات محل ما حُفظ سابقًا.'),
           ok: o?.ok ?? t('Save', 'حفظ'),
+          danger: o?.danger,
           done,
         }),
       ),
@@ -165,7 +166,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <div className="secondary">{ask.message}</div>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="btn secondary" data-testid="confirm-cancel" onClick={() => close(false)}>{t('Cancel', 'إلغاء')}</button>
-              <button className="btn" data-testid="confirm-ok" onClick={() => close(true)} autoFocus>{ask.ok}</button>
+              <button className={`btn ${ask.danger ? 'danger-solid' : ''}`} data-testid="confirm-ok" onClick={() => close(true)} autoFocus>{ask.ok}</button>
             </div>
           </div>
         </div>
@@ -177,6 +178,14 @@ export const useConfirm = () => useContext(ConfirmContext);
 let current: ConfirmFn = async () => true;
 /** The same question from anywhere, without the hook: `onClick={async () => (await confirmSave()) && save.mutate()}`. */
 export const confirmSave: ConfirmFn = (o) => current(o);
+/** Every delete asks first, with a red Delete button: `onClick={async () => (await confirmDelete(t('this cloth', 'هذا القماش'))) && remove()}`. */
+export const confirmDelete = (what?: string, message?: string) =>
+  current({
+    title: what ? t(`Delete ${what}?`, `حذف ${what}؟`) : t('Delete this?', 'حذف هذا؟'),
+    message: message ?? t("This can't be undone.", 'لا يمكن التراجع عن ذلك.'),
+    ok: t('Delete', 'حذف'),
+    danger: true,
+  });
 
 export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (

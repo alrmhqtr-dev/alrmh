@@ -68,19 +68,19 @@ function Totals({ r, biz }: { r: any; biz: Biz }) {
   const row = (label: string, v: number, strong = false) => (
     <tr style={strong ? { fontWeight: 700, fontSize: '1.15em' } : undefined}><td colSpan={2}>{label}</td><td className="e num">{money2(v)}</td></tr>
   );
-  // With a discount: the original price, the discount (on items and on the sale together), then the total.
+  // With a discount: the subtotal and the discount; then the total, what was paid (0 when nothing was) and the balance when not paid in full.
   const original = r.items.reduce((a: number, i: any) => a + Number(i.unit_price) * i.qty, 0);
   const discount = r.items.reduce((a: number, i: any) => a + Number(i.discount || 0), 0) + Number(r.discount || 0);
   return (
     <>
-      {discount > 0 ? row(t('Original price', 'السعر الأصلي'), original) : null}
+      {discount > 0 ? row(t('Subtotal', 'المجموع'), original) : null}
       {discount > 0 ? row(t('Discount', 'الخصم'), -discount) : null}
       {r.service_charge > 0 ? row(`${t('Service', 'الخدمة')}${r.service_en ? ` · ${L({ name_en: r.service_en, name_ar: r.service_ar })}` : ''}`, r.service_charge) : null}
       {r.delivery_fee > 0 ? row(t('Delivery', 'التوصيل'), r.delivery_fee) : null}
       {r.points_used > 0 ? row(t('Points used', 'النقاط المستخدمة'), -r.points_used) : null}
       {row(`${t('Total', 'الإجمالي')} (${t('QAR', 'ر.ق')})`, r.total, true)}
       {biz.invoice.show_tax && r.tax > 0 ? row(t('Includes tax', 'شامل الضريبة'), r.tax) : null}
-      {r.payments.map((p: any, i: number) => <tr key={i}><td colSpan={2}>{t('Paid', 'مدفوع')} · {methodLabel(p.provider)}</td><td className="e num">{money2(p.amount)}</td></tr>)}
+      {r.payments.length ? r.payments.map((p: any, i: number) => <tr key={i} data-testid="receipt-paid"><td colSpan={2}>{t('Paid', 'مدفوع')} · {methodLabel(p.provider)}</td><td className="e num">{money2(p.amount)}</td></tr>) : <tr data-testid="receipt-paid"><td colSpan={2}>{t('Paid', 'المدفوع')}</td><td className="e num">{money2(0)}</td></tr>}
       {r.refunded > 0 ? row(t('Refunded', 'مسترد'), -r.refunded) : null}
       {r.balance > 0 ? row(t('Balance due', 'المبلغ المتبقي'), r.balance, true) : null}
     </>
@@ -93,7 +93,7 @@ function Receipt({ r, biz }: { r: any; biz: Biz }) {
     <div className={`print-page ${paper}`}>
       <Head biz={biz} compact />
       <div className="hr" />
-      <div className="c strong">{r.unpaid ? t('Bill · not paid yet', 'فاتورة · لم تُدفع بعد') : <>{t('Tax invoice', 'فاتورة')} #{r.number}</>}</div>
+      <div className="c strong">{r.unpaid ? (r.payments.length ? t('Bill', 'فاتورة') : t('Bill · not paid yet', 'فاتورة · لم تُدفع بعد')) : <>{t('Tax invoice', 'فاتورة')} #{r.number}</>}</div>
       <div className="c">{dateTime(r.created_at)} · {L({ name_en: r.branch_en, name_ar: r.branch_ar })}</div>
       {r.customer_name ? <div className="c">{r.customer_name}{r.phone ? <> · <bdi dir="ltr">{phone(r.phone)}</bdi></> : null}</div> : null}
       <div className="c">{t('Served by', 'الموظف')}: {r.staff_name ?? '—'}</div>
@@ -241,11 +241,10 @@ function ThobeSheet({ r, biz, options, mode = 'order' }: { r: any; biz: Biz; opt
         ];
         return (
           <section key={i.id} className="order-thobe" data-testid={`order-thobe-${k}`}>
-            {/* The customer's name is in the header; a heading only for a family member's thobe, or to number several. */}
-            {thobes.length > 1 || (i.snapshot.member?.relation && i.snapshot.member.relation !== 'self') ? (
+            {/* The customer's name is in the header; a heading only for a family member's thobe. Thobes are not numbered. */}
+            {i.snapshot.member?.relation && i.snapshot.member.relation !== 'self' ? (
               <div className="strong" style={{ fontSize: 15 }} data-testid={`order-thobe-head-${k}`}>
-                {thobes.length > 1 ? `${k + 1}. ` : ''}
-                {i.snapshot.member?.relation && i.snapshot.member.relation !== 'self' ? `${i.snapshot.member.name} · ${RELATION[i.snapshot.member.relation] ?? ''}` : t('Thobe', 'ثوب')}
+                {`${i.snapshot.member.name} · ${RELATION[i.snapshot.member.relation] ?? ''}`}
                 {meas && firstMeas && meas !== firstMeas && meas.taken_at !== firstMeas.taken_at ? <span style={{ fontWeight: 400 }}> · {t('Measured', 'المقاسات')} {measuredLine(meas)}</span> : null}
               </div>
             ) : null}

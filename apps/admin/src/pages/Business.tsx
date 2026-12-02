@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
 import { fill, waLink } from '../lib/whatsapp';
 import { QUOTATIONS } from '../lib/features';
-import { BranchSelect, Field, Input, Loading, PageHead, Select, TextArea, openPrint, useToast, confirmSave } from '../ui';
+import { BranchSelect, Field, Input, Loading, PageHead, Select, TextArea, openPrint, useToast, confirmSave, confirmDelete } from '../ui';
 
 type Section = 'company' | 'invoice' | 'barcode' | 'pos' | 'printing' | 'whatsapp';
 const TITLES: Record<Section, [string, string, string, string]> = {
@@ -85,7 +85,7 @@ export function BusinessPage({ section: fixed }: { section?: Section }) {
                     }
                   }} />
                 ) : null}
-                {v.logo_url && editable ? <button className="btn sm secondary" onClick={() => set('logo_url', null)}>{t('Remove', 'إزالة')}</button> : null}
+                {v.logo_url && editable ? <button className="btn sm secondary del" onClick={async () => (await confirmDelete(t('the logo', 'الشعار'))) && set('logo_url', null)}>{t('Remove', 'إزالة')}</button> : null}
               </div>
             </Field>
           </>

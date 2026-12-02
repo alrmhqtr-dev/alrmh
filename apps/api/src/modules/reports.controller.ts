@@ -5,6 +5,7 @@ import { round2 } from '../lib.js';
 import { toCsv } from '../csv.js';
 import { registerTotals } from '../pos.js';
 import { AnyStaff, CurrentStaff, ReportsGuard, audit, type StaffUser } from '../staff.js';
+import { BALANCE_SQL } from '../pos.js';
 import { range, uuidOrNull } from './pos.controller.js';
 
 type Col = { key: string; en: string; ar: string; type?: 'text' | 'money' | 'int' | 'num' | 'date' | 'datetime' | 'percent' };
@@ -114,7 +115,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
       const rows = await db.many(
         `select ${group.sel}, count(*)::int as count, coalesce(sum(o.total),0)::float as net,
                 coalesce(sum((select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid')),0)::float as paid,
-                coalesce(sum(greatest(0, o.total - (select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid'))),0)::float as due
+                coalesce(sum(${BALANCE_SQL}),0)::float as due
            from orders o left join branches b on b.id = o.branch_id left join staff_users u on u.id = o.placed_by_staff_id
            left join customers c on c.id = o.customer_id left join customer_groups g on g.id = c.group_id
           where ${SALES} group by ${group.by} order by net desc`,
@@ -259,7 +260,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
     case 'customers': {
       const rows = await db.many(
         `select c.name as name_en, c.name as name_ar, c.phone, count(o.id)::int as count, coalesce(sum(o.total),0)::float as net,
-                coalesce(sum(greatest(0, o.total - (select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid'))),0)::float as due,
+                coalesce(sum(${BALANCE_SQL}),0)::float as due,
                 (select coalesce(sum(points),0)::int from points_ledger l where l.customer_id = c.id) as points, max(o.created_at) as last_order
            from customers c join orders o on o.customer_id = c.id and ${SALES}
           where c.deleted_at is null group by c.id order by net desc limit 500`,
@@ -404,8 +405,8 @@ export class ReportsController {
         [today, b],
       ),
       db.one(
-        `select coalesce(sum(greatest(0, o.total - (select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid'))),0)::float as amount,
-                count(*) filter (where o.total > (select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid'))::int as orders
+        `select coalesce(sum(${BALANCE_SQL}),0)::float as amount,
+                count(*) filter (where ${BALANCE_SQL} > 0)::int as orders
            from orders o where o.stage not in ('pending_payment','payment_failed','cancelled') and ($1::uuid is null or o.branch_id = $1)`,
         [b],
       ),

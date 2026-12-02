@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { config } from './config.js';
 import { addDays, getSettings, notify, qatarDateString, qatarParts } from './lib.js';
+import { BALANCE_SQL } from './pos.js';
 
 /*
  * Reminders, checked with the housekeeping every 10 minutes. They become
@@ -132,7 +133,7 @@ async function waitingPickupReminders() {
         and exists (select 1 from order_items i where i.order_id = o.id and i.kind = 'thobe')
         and coalesce((select max(e.at) from order_events e where e.order_id = o.id and e.stage = 'ready'), o.created_at) < now() - ($1 || ' days')::interval
       returning o.id, o.number, o.customer_id, b.name_en as branch_en, b.name_ar as branch_ar,
-                greatest(0, o.total - coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0))::float as balance`,
+                ${BALANCE_SQL}::float as balance`,
     [String(s.pickup.remind_after_days)],
   );
   for (const o of due)

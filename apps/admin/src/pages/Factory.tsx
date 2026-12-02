@@ -6,7 +6,7 @@ import { api, errorMessage, mediaUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
 import { THOBE_FLOW, date, dateTime, money, phone, stageLabel, todayQatar } from '../lib/format';
-import { Empty, Loading, Modal, PageHead, SearchBox, StageBadge, openPrint, useToast } from '../ui';
+import { Empty, Loading, Modal, PageHead, SearchBox, StageBadge, openPrint, useToast, confirmDelete } from '../ui';
 
 /** مصنع الأثواب › الطلبات: every thobe order the workshop has to make, with its A4 thobe sheet. */
 export function FactoryInvoices() {
@@ -89,7 +89,7 @@ export function ThobePhotos() {
       {view ? (
         <Modal title={`#${view.number}`} onClose={() => setView(null)} wide footer={
           <>
-            {can('workshop') ? <button className="btn danger" onClick={() => confirm(t('Delete this photo?', 'حذف الصورة؟')) && del.mutate(view.id)}><Trash2 size={15} /> {t('Delete', 'حذف')}</button> : null}
+            {can('workshop') ? <button className="btn danger" onClick={async () => (await confirmDelete(t('this photo', 'هذه الصورة'))) && del.mutate(view.id)}><Trash2 size={15} /> {t('Delete', 'حذف')}</button> : null}
             <Link className="btn" to={`/orders/${view.order_id}`}>{t('Open order', 'فتح الطلب')}</Link>
           </>
         }>

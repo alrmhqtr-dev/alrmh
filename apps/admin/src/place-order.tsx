@@ -5,7 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, errorMessage } from './lib/api';
 import { RELATION, money, num } from './lib/format';
 import { L, t } from './lib/i18n';
-import { Field, Input, Modal, Select, TextArea, useToast } from './ui';
+import { Field, Input, Modal, Select, TextArea, useToast, confirmDelete } from './ui';
 import { ClothSelect, MetresInput, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type Style } from './thobe-options';
 import { styleNotesOf } from './measure';
 
@@ -133,7 +133,7 @@ export function PlaceOrderModal({
               <div className="row spread">
                 <span className="overline">{t('Thobe', 'ثوب')} {lines.length > 1 ? i + 1 : ''}</span>
                 {lines.length > 1 ? (
-                  <button className="btn ghost icon-btn" aria-label={t('Remove line', 'حذف السطر')} onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))}>
+                  <button className="btn ghost icon-btn del" data-testid={`po-remove-${i}`} aria-label={t('Remove line', 'حذف السطر')} onClick={async () => (await confirmDelete(t('this thobe', 'هذا الثوب'))) && setLines((ls) => ls.filter((_, k) => k !== i))}>
                     <Trash2 size={16} />
                   </button>
                 ) : null}

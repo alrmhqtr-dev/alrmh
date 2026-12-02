@@ -5,7 +5,7 @@ import { api, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
 import { useAuth } from '../lib/auth';
 import { weekdays, minuteToTime, timeToMinute } from '../lib/format';
-import { Field, Input, Loading, PageHead, useToast, confirmSave } from '../ui';
+import { Field, Input, Loading, PageHead, useToast, confirmSave, confirmDelete } from '../ui';
 
 type Branch = {
   id: string;
@@ -169,7 +169,7 @@ export default function Branches() {
               <Field label={i ? '' : t('From', 'من')}><Input type="time" disabled={!editable} data-testid={`window-start-${i}`} value={minuteToTime(w.start)} onChange={(e) => setH({ ...h, windows: h.windows.map((x, k) => (k === i ? { ...x, start: timeToMinute(e.target.value) } : x)) })} /></Field>
               <Field label={i ? '' : t('To', 'إلى')}><Input type="time" disabled={!editable} data-testid={`window-end-${i}`} value={minuteToTime(w.end)} onChange={(e) => setH({ ...h, windows: h.windows.map((x, k) => (k === i ? { ...x, end: timeToMinute(e.target.value) } : x)) })} /></Field>
               {editable && h.windows.length > 1 ? (
-                <button className="btn ghost icon-btn" aria-label={t('Remove window', 'حذف الفترة')} onClick={() => setH({ ...h, windows: h.windows.filter((_, k) => k !== i) })}><Trash2 size={16} /></button>
+                <button className="btn ghost icon-btn del" aria-label={t('Remove window', 'حذف الفترة')} onClick={async () => (await confirmDelete(t('this time window', 'هذه الفترة'))) && setH({ ...h, windows: h.windows.filter((_, k) => k !== i) })}><Trash2 size={16} /></button>
               ) : null}
             </div>
           ))}

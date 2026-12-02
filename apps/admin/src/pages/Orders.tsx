@@ -84,7 +84,7 @@ export default function Orders() {
   });
   /**
    * Every stage move asks first.
-   * Orders only move forward; handing thobes over needs the balance paid.
+   * Orders only move forward. An order can be marked Done with a balance still owed (the question says how much).
    */
   const askMove = async (o: OrderRow, to: string) => {
     const thobes = o.thobe_count > 0;
@@ -93,13 +93,13 @@ export default function Orders() {
     const at = flow.indexOf(to);
     if (at < 0) return toast(t(`#${o.number} doesn't go through ${stageLabel(to, thobes)}.`, `الطلب #${o.number} لا يمر بمرحلة ${stageLabel(to, thobes)}.`), 'error');
     if (at <= from) return toast(t('Orders only move forward.', 'تنتقل الطلبات إلى الأمام فقط.'), 'error');
-    if (to === 'delivered' && o.balance > 0) return toast(t(`Take the balance of ${money(o.balance)} first.`, `استلم المتبقي ${money(o.balance)} أولًا.`), 'error');
     const skipped = flow.slice(from + 1, at).map((x) => stageLabel(x, thobes));
     const ok = await confirmSave({
       title: t(`Move #${o.number} to ${stageLabel(to, thobes)}?`, `نقل الطلب #${o.number} إلى ${stageLabel(to, thobes)}؟`),
       message:
         (skipped.length ? t(`It also passes through ${skipped.join(', ')}. `, `سيمر أيضًا بمرحلة ${skipped.join('، ')}. `) : '') +
-        (o.customer_name ? t(`${o.customer_name} will be notified.`, `سيتم إبلاغ ${o.customer_name}.`) : t('The customer will be notified.', 'سيتم إبلاغ العميل.')),
+        (o.customer_name ? t(`${o.customer_name} will be notified.`, `سيتم إبلاغ ${o.customer_name}.`) : t('The customer will be notified.', 'سيتم إبلاغ العميل.')) +
+        (to === 'delivered' && o.balance > 0 ? t(` ${money(o.balance)} is still owed and stays on the order.`, ` يتبقى ${money(o.balance)} ويبقى على الطلب.`) : ''),
       ok: t('Move', 'نقل'),
     });
     if (ok) move.mutate({ id: o.id, to, thobes });
@@ -114,7 +114,7 @@ export default function Orders() {
           <th>{t('Order', 'الطلب')}</th>
           <th>{t('Customer', 'العميل')}</th>
           <th>{done ? t('Done', 'تم الاستلام') : t('Due', 'التسليم')}</th>
-          <th>{t('Stages', 'المراحل')}</th>
+          {done ? null : <th>{t('Stages', 'المراحل')}</th>}
           {done ? null : <th><span className="sr-only">{t('Next stage', 'المرحلة التالية')}</span></th>}
         </tr>
       </thead>
@@ -134,7 +134,7 @@ export default function Orders() {
                 <div className="small muted">{o.phone ? phone(o.phone) : ''}</div>
               </td>
               <td className={`small num ${late ? 'error-text strong' : ''}`}>{done ? date(o.done_at ?? o.created_at) : o.expected_delivery ? date(o.expected_delivery) : '—'}</td>
-              <td><StageTrack o={o} /></td>
+              {done ? null : <td><StageTrack o={o} /></td>}
               {done ? null : (
                 <td className="right" onClick={(e) => e.stopPropagation()}>
                   {next && can('workshop') ? (

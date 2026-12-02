@@ -5,7 +5,7 @@ import { STAGES, addDays, addWorkingDays, expirePoints, fail, getSettings, lifet
 import { setStage, stagesFor } from '../orders.js';
 import { addMonthsSql } from '../sql-helpers.js';
 import { AnyStaff, CurrentStaff, ReportsGuard, ReturnsGuard, Managers, Measurers, Workshop, audit, type StaffUser } from '../staff.js';
-import { assertInStock, cleanStyleNotes, memberStyles, openRegister, orderBalance, requireRegister, returnStockForOrder, stockNeeds, takeStockForOrder, thobeOptions } from '../pos.js';
+import { BALANCE_SQL, RETURNED_SQL, assertInStock, balanceOf, cleanStyleNotes, memberStyles, openRegister, orderBalance, requireRegister, returnStockForOrder, stockNeeds, takeStockForOrder, thobeOptions } from '../pos.js';
 import { toCsv } from '../csv.js';
 import { assertSlotFree, slotLockKey } from './booking.controller.js';
 import { round2 } from '../lib.js';
@@ -50,7 +50,7 @@ export class AdminOpsController {
     return db.many(
       `select o.id, o.number, o.stage, o.total, o.created_at, o.paid_at, o.expected_delivery, o.customer_id, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
               o.channel, o.branch_id,
-              greatest(0, o.total - coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0))::float as balance,
+              ${BALANCE_SQL}::float as balance,
               (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count,
               (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id) as item_count,
               (select min(a.starts_at) from appointments a where a.order_id = o.id and a.status = 'confirmed') as next_appointment,
@@ -81,7 +81,7 @@ export class AdminOpsController {
     const today = qatarDateString(new Date());
     const tomorrow = addDays(today, 1);
     const ORDER = `select o.id, o.number, o.stage, o.expected_delivery, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
-                          greatest(0, o.total - coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0))::float as balance,
+                          ${BALANCE_SQL}::float as balance,
                           (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count
                      from orders o left join customers c on c.id = o.customer_id
                     where exists (select 1 from order_items i where i.order_id = o.id and i.kind = 'thobe')`;
@@ -140,6 +140,7 @@ export class AdminOpsController {
       `select o.*, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone, c.email,
               b.name_en as branch_en, b.name_ar as branch_ar,
               coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
+              ${RETURNED_SQL}::float as returned,
               (select status from payments p where p.order_id = o.id order by created_at desc limit 1) as payment_status,
               (select provider_ref from payments p where p.order_id = o.id order by created_at desc limit 1) as payment_ref,
               (select provider from payments p where p.order_id = o.id order by created_at desc limit 1) as payment_provider,
@@ -182,7 +183,8 @@ export class AdminOpsController {
       photos,
       returns,
       refunded: round2(refunds.reduce((s, r) => s + r.amount, 0)),
-      balance: o.stage === 'cancelled' ? 0 : round2(Math.max(0, Number(o.total) - o.paid)),
+      returned: round2(o.returned ?? 0),
+      balance: balanceOf({ ...o, refunded: refunds.reduce((s: number, r: any) => s + r.amount, 0), returned: o.returned ?? 0 }),
       stages: stagesFor(items),
     };
   }
@@ -381,7 +383,7 @@ export class AdminOpsController {
     return db.many(
       `select c.id, c.name, c.phone, c.email, c.language, c.created_at, c.source, c.group_id, g.name_en as group_en, g.name_ar as group_ar,
               (select count(*)::int from orders o where o.customer_id = c.id and o.paid_at is not null) as orders,
-              (select coalesce(sum(greatest(0, o.total - coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0))),0)::float
+              (select coalesce(sum(${BALANCE_SQL}),0)::float
                  from orders o where o.customer_id = c.id and o.stage not in ('cancelled','pending_payment','payment_failed')) as due,
               (select coalesce(sum(total),0)::float from orders o where o.customer_id = c.id and o.paid_at is not null and o.stage <> 'cancelled') as spent,
               (select coalesce(sum(points),0)::int from points_ledger p where p.customer_id = c.id) as points
@@ -413,7 +415,7 @@ export class AdminOpsController {
       db.many('select id, label, line1, area, city, notes, is_default from addresses where customer_id = $1 order by is_default desc', [id]),
       db.many(
         `select o.id, o.number, o.stage, o.total, o.created_at, o.channel,
-                greatest(0, o.total - coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0))::float as balance
+                ${BALANCE_SQL}::float as balance
            from orders o where o.customer_id = $1 and o.stage not in ('pending_payment','payment_failed') order by o.created_at desc`,
         [id],
       ),

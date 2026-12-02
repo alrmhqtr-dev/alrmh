@@ -523,14 +523,27 @@ export async function redeemPoints(customerId: string, points: number, orderId: 
 }
 
 /** Paid so far and still to pay, for any order. */
+/*
+ * What an order still owes. Everything that came back is taken into account:
+ *   balance = total − value of items returned − (paid − refunded), never below 0; 0 on a cancelled order.
+ * A refund made with items returned changes nothing (the items' value and the money both come off).
+ * A refund made without a return (Record refund) puts that amount back on the balance.
+ */
+export const PAID_SQL = `coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)`;
+export const REFUNDED_SQL = `coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)`;
+export const RETURNED_SQL = `coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)`;
+export const BALANCE_SQL = `(case when o.stage = 'cancelled' then 0 else greatest(0, round((o.total - ${RETURNED_SQL} - (${PAID_SQL} - ${REFUNDED_SQL}))::numeric, 2)) end)`;
+export const balanceOf = (r: { stage: string; total: number; paid: number; refunded?: number; returned?: number }) =>
+  r.stage === 'cancelled' ? 0 : round2(Math.max(0, Number(r.total) - Number(r.returned ?? 0) - (Number(r.paid) - Number(r.refunded ?? 0))));
+
 export async function orderBalance(orderId: string, client: Queryable = db.pool) {
-  const r = await db.one<{ total: number; paid: number }>(
-    `select o.total::float as total, coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid from orders o where o.id = $1`,
+  const r = await db.one<{ stage: string; total: number; paid: number; refunded: number; returned: number }>(
+    `select o.stage, o.total::float as total, ${PAID_SQL}::float as paid, ${REFUNDED_SQL}::float as refunded, ${RETURNED_SQL}::float as returned from orders o where o.id = $1`,
     [orderId],
     client,
   );
   if (!r) throw new NotFoundException({ code: 'not_found' });
-  return { total: r.total, paid: r.paid, balance: round2(Math.max(0, r.total - r.paid)) };
+  return { total: r.total, paid: r.paid, refunded: r.refunded, returned: r.returned, balance: balanceOf(r) };
 }
 
 export const nextNumber = async (seq: string, prefix: string, client: Queryable) => `${prefix}${(await db.one<{ n: number }>(`select nextval('${seq}')::int as n`, [], client))!.n}`;

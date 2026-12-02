@@ -9,6 +9,7 @@ import {
   nextNumber,
   openRegister,
   orderBalance,
+  balanceOf,
   priceSale,
   providerFor,
   redeemPoints,
@@ -42,6 +43,7 @@ const SALE_ROW = `
   u.name as staff_name,
   coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
   coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded,
+  coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned,
   (select string_agg(distinct p.provider, ',') from payments p where p.order_id = o.id and p.status = 'paid') as methods,
   (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count,
   (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id) as item_count`;
@@ -343,7 +345,7 @@ export class PosController {
     const pay = payment === 'due' || payment === 'paid' ? payment : null;
     const args = [rg.from, rg.to, uuidOrNull(branch), channel || null, needle, words, kind === 'thobe' || kind === 'shop' ? kind : null, pay];
     // The balance of a sale: nothing on a cancelled one, never below zero.
-    const balance = `case when s.stage = 'cancelled' then 0 else greatest(0, round((s.total - s.paid)::numeric, 2)) end`;
+    const balance = `case when s.stage = 'cancelled' then 0 else greatest(0, round((s.total - s.returned - (s.paid - s.refunded))::numeric, 2)) end`;
     const payFilter = `($8::text is null or ($8 = 'due' and ${balance} > 0) or ($8 = 'paid' and ${balance} = 0))`;
     const [rows, sum] = await Promise.all([
       db.many(
@@ -362,13 +364,14 @@ export class PosController {
                 count(*)::int as all_rows
            from (select o.stage, o.total::float as total,
                         coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
-                        coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded
+                        coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded,
+                        coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned
                    from ${SALE_FROM} where ${where}) s
           where ${payFilter}`,
         args,
       ),
     ]);
-    const list = rows.map((r) => ({ ...r, balance: r.stage === 'cancelled' ? 0 : round2(Math.max(0, r.total - r.paid)) }));
+    const list = rows.map((r) => ({ ...r, balance: balanceOf(r) }));
     return {
       range: rg,
       rows: list,
@@ -699,7 +702,7 @@ export async function receiptData(idOrToken: { id?: string; token?: string } | s
     : [];
   return {
     ...o,
-    balance: o.stage === 'cancelled' ? 0 : round2(Math.max(0, o.total - o.paid)),
+    balance: balanceOf(o),
     items,
     payments,
     refunds,

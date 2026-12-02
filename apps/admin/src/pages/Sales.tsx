@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, Printer, Ruler, Truck } from 'lucide-react';
+import { Banknote, Download, Printer, Ruler, Truck } from 'lucide-react';
+import { RegisterModal } from '../register';
 import { api, downloadCsv, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { channelLabel, date, dateTime, methodLabel, money, phone, stageLabel } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, SearchBox, StageBadge, Tabs, lastDays, openPrint, useToast, type Range, confirmSave } from '../ui';
+import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, SearchBox, StageBadge, Tabs, lastDays, openPrint, useToast, type Range, confirmSave, confirmDelete } from '../ui';
 
 type SaleRow = {
   id: string;
@@ -184,7 +185,7 @@ export function Drafts({ kind }: { kind: 'draft' | 'quotation' }) {
                         <>
                           {kind === 'quotation' ? <button className="btn sm secondary" onClick={() => openPrint(`quotation/${d.id}`)}><Printer size={14} /></button> : null}
                           {can('pos') ? <button className="btn sm" data-testid={`open-draft-${d.number}`} onClick={() => nav(`/pos?draft=${d.id}`)}>{t('Open in POS', 'فتح في نقطة البيع')}</button> : null}
-                          {can('pos') ? <button className="btn sm ghost" onClick={() => confirm(t('Delete this?', 'حذف؟')) && del.mutate(d.id)}>{t('Delete', 'حذف')}</button> : null}
+                          {can('pos') ? <button className="btn sm ghost del" onClick={async () => (await confirmDelete()) && del.mutate(d.id)}>{t('Delete', 'حذف')}</button> : null}
                         </>
                       )}
                     </div>
@@ -234,6 +235,7 @@ export function Returns() {
 }
 
 export function Shipments() {
+  const nav = useNavigate();
   const [status, setStatus] = useState('open');
   const qc = useQueryClient();
   const toast = useToast();
@@ -265,14 +267,14 @@ export function Shipments() {
             <thead><tr><th>#</th><th>{t('Customer', 'العميل')}</th><th>{t('Address', 'العنوان')}</th><th>{t('Courier', 'المندوب')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th><span className="sr-only">{t('Actions', 'إجراءات')}</span></th></tr></thead>
             <tbody>
               {list.data.map((o) => (
-                <tr key={o.id}>
-                  <td className="strong"><Link to={`/orders/${o.id}`}>#{o.number}</Link><div className="small muted">{date(o.created_at)}</div></td>
+                <tr key={o.id} className="click" onClick={() => nav(`/orders/${o.id}`)}>
+                  <td className="strong">#{o.number}<div className="small muted">{date(o.created_at)}</div></td>
                   <td>{o.customer_name}<div className="small muted num">{phone(o.phone)}</div></td>
                   <td className="small">{o.address?.line1}{o.address?.area ? `, ${o.address.area}` : ''}</td>
                   <td className="small">{o.shipping?.courier ?? '—'}{o.shipping?.tracking ? <div className="muted">{o.shipping.tracking}</div> : null}</td>
                   <td><StageBadge stage={o.stage} thobes={false} /></td>
                   <td className="right num">{money(o.total)}</td>
-                  <td className="right">
+                  <td className="right" onClick={(e) => e.stopPropagation()}>
                     <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                       <button className="btn sm secondary" aria-label={t('Courier and tracking', 'المندوب ورقم التتبع')} title={t('Courier and tracking', 'المندوب ورقم التتبع')} onClick={() => setEdit({ id: o.id, number: o.number, shipping: { courier: o.shipping?.courier ?? '', tracking: o.shipping?.tracking ?? '', driverPhone: o.shipping?.driverPhone ?? '', note: o.shipping?.note ?? '' } })}><Truck size={14} /></button>
                       {next[o.stage] && can('workshop') ? <button className="btn sm" onClick={() => move.mutate({ id: o.id, stage: next[o.stage] })}>{stageLabel(next[o.stage], false)}</button> : null}
@@ -299,6 +301,7 @@ export function Shipments() {
 }
 
 export function Registers() {
+  const [mine, setMine] = useState(false);
   const [range, setRange] = useState<Range>(lastDays(30));
   const [branch, setBranch] = useState('');
   const { can } = useAuth();
@@ -306,7 +309,9 @@ export function Registers() {
   const list = useQuery({ queryKey: ['registers', range, branch], queryFn: () => api<any[]>(`/registers?from=${range.from}&to=${range.to}${branch ? `&branch=${branch}` : ''}`) });
   return (
     <div className="stack lg">
+      {mine ? <RegisterModal onClose={() => setMine(false)} /> : null}
       <PageHead title={t('Cash registers', 'صناديق النقد')} sub={can('reports') ? t('Every register opened, with what it took and how the count came out.', 'كل صندوق فُتح، مع المبيعات ونتيجة العد.') : t('Your registers.', 'صناديقك.')}>
+        {can('pos') ? <button className="btn" data-testid="my-register" onClick={() => setMine(true)}><Banknote size={16} /> {t('My register', 'صندوقي')}</button> : null}
         {can('reports') ? <button className="btn secondary" onClick={() => downloadCsv(`/reports/registers?format=csv&from=${range.from}&to=${range.to}&lang=${t('en', 'ar')}`, 'registers.csv').catch((e) => toast(errorMessage(e), 'error'))}><Download size={16} /> CSV</button> : null}
       </PageHead>
       <div className="filters"><DateRange value={range} onChange={setRange} /><BranchSelect value={branch} onChange={setBranch} /></div>

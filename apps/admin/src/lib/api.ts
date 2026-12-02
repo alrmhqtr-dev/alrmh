@@ -157,7 +157,7 @@ const MESSAGES: Record<string, [string, string]> = {
   product_not_found: ['That product is no longer available.', 'هذا المنتج لم يعد متاحًا.'],
   size_required: ['Pick a size.', 'اختر المقاس.'],
   basket_empty: ['Add items to the sale first.', 'أضف أصنافًا إلى الفاتورة أولًا.'],
-  balance_due: ['Take the balance before handing over the order.', 'استلم المبلغ المتبقي قبل تسليم الطلب.'],
+  balance_due: ['There is a balance still owed on this order.', 'يوجد مبلغ متبقٍ على هذا الطلب.'],
   more_than_due: ['That is more than is due.', 'المبلغ أكبر من المستحق.'],
   cannot_pay: ["This order can't take payments.", 'لا يمكن استلام دفعات لهذا الطلب.'],
   return_not_delivered: ['Only handed-over orders can be returned. Cancel open orders instead.', 'الإرجاع للطلبات المسلّمة فقط. ألغِ الطلبات المفتوحة بدلًا من ذلك.'],

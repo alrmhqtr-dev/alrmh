@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { dateTime, money, num } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, SearchBox, Select, Stat, Tabs, lastDays, useToast, type Range } from '../ui';
+import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, SearchBox, Select, Stat, Tabs, lastDays, useToast, type Range, confirmDelete } from '../ui';
 import { ItemPicker, type Pickable } from '../items';
 
 const REASON: Record<string, [string, string]> = {
@@ -188,7 +188,7 @@ function LinesEditor({ lines, setLines, signed }: { lines: Line[]; setLines: (l:
               <tr key={i}>
                 <td>{l.name}<div className="small muted num">{l.sku}</div></td>
                 <td><Input data-testid={`line-qty-${i}`} type="number" step="any" value={l.qty} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)))} placeholder={signed ? '-2' : '1'} /></td>
-                <td><button className="btn sm ghost" onClick={() => setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
+                <td><button className="btn sm ghost del" onClick={async () => (await confirmDelete(t('this line', 'هذا السطر'))) && setLines(lines.filter((_, k) => k !== i))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button></td>
               </tr>
             ))}
           </tbody>
