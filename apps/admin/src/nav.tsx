@@ -45,6 +45,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { t } from './lib/i18n';
+import { QUOTATIONS } from './lib/features';
 import type { Perm } from './lib/auth';
 
 export type NavItem = { to: string; label: string; icon: any; perms?: Perm[]; testid?: string };
@@ -151,8 +152,10 @@ export const groups = (): NavGroup[] => [
       { to: '/sales?channel=pos', label: t('POS list', 'قائمة نقطة البيع'), icon: ListOrdered },
       { to: '/pos?mode=draft', label: t('Add draft', 'إضافة مسودة'), icon: PlusCircle, perms: ['pos'] },
       { to: '/drafts', label: t('Drafts', 'قائمة المسودات'), icon: FileText },
-      { to: '/pos?mode=quotation', label: t('Add quotation', 'اضافة عرض سعر'), icon: PlusCircle, perms: ['pos'] },
-      { to: '/quotations', label: t('Quotations', 'قائمة عرض الأسعار'), icon: ScrollText },
+      ...(QUOTATIONS ? ([
+        { to: '/pos?mode=quotation', label: t('Add quotation', 'اضافة عرض سعر'), icon: PlusCircle, perms: ['pos'] },
+        { to: '/quotations', label: t('Quotations', 'قائمة عرض الأسعار'), icon: ScrollText },
+      ] as NavItem[]) : []),
       { to: '/returns', label: t('Sales returns', 'قائمة مرتجع المبيعات'), icon: RotateCcw },
       { to: '/shipments', label: t('Shipments', 'الشحنات'), icon: Truck },
       { to: '/discounts', label: t('Discounts', 'خصومات'), icon: BadgePercent },

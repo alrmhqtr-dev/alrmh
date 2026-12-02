@@ -334,29 +334,52 @@ export class PosController {
     const rg = range(from, to);
     const needle = q?.trim() ? `%${q.trim().replace(/\s+/g, '')}%` : null;
     const words = q?.trim() ? `%${q.trim().replace(/\s+/g, ' ')}%` : null;
-    const rows = await db.many(
-      `select ${SALE_ROW} from ${SALE_FROM}
-        where o.stage not in ('pending_payment','payment_failed')
+    const where = `o.stage not in ('pending_payment','payment_failed')
           and (o.created_at at time zone 'Asia/Qatar')::date between $1::date and $2::date
           and ($3::uuid is null or o.branch_id = $3)
           and ($4::text is null or o.channel = $4)
           and ($5::text is null or o.number ilike $5 or replace(coalesce(c.phone, o.walk_in_phone, ''),' ','') ilike $5 or coalesce(c.name, o.walk_in_name, '') ilike $6)
-          and ($7::text is null or ($7 = 'thobe') = exists (select 1 from order_items i where i.order_id = o.id and i.kind = 'thobe'))
-        order by o.created_at desc limit 500`,
-      [rg.from, rg.to, uuidOrNull(branch), channel || null, needle, words, kind === 'thobe' || kind === 'shop' ? kind : null],
-    );
-    const withBalance = rows.map((r) => ({ ...r, balance: r.stage === 'cancelled' ? 0 : round2(Math.max(0, r.total - r.paid)) }));
-    const list = payment === 'due' ? withBalance.filter((r) => r.balance > 0) : payment === 'paid' ? withBalance.filter((r) => r.balance === 0) : withBalance;
-    const live = list.filter((r) => r.stage !== 'cancelled');
+          and ($7::text is null or ($7 = 'thobe') = exists (select 1 from order_items i where i.order_id = o.id and i.kind = 'thobe'))`;
+    const pay = payment === 'due' || payment === 'paid' ? payment : null;
+    const args = [rg.from, rg.to, uuidOrNull(branch), channel || null, needle, words, kind === 'thobe' || kind === 'shop' ? kind : null, pay];
+    // The balance of a sale: nothing on a cancelled one, never below zero.
+    const balance = `case when s.stage = 'cancelled' then 0 else greatest(0, round((s.total - s.paid)::numeric, 2)) end`;
+    const payFilter = `($8::text is null or ($8 = 'due' and ${balance} > 0) or ($8 = 'paid' and ${balance} = 0))`;
+    const [rows, sum] = await Promise.all([
+      db.many(
+        `select * from (select ${SALE_ROW} from ${SALE_FROM} where ${where}) s
+          where ${payFilter}
+          order by s.created_at desc limit 500`,
+        args,
+      ),
+      // The totals cover every sale in the range, not only the rows listed.
+      db.one(
+        `select count(*) filter (where s.stage <> 'cancelled')::int as count,
+                coalesce(sum(s.total) filter (where s.stage <> 'cancelled'), 0)::float as total,
+                coalesce(sum(s.paid) filter (where s.stage <> 'cancelled'), 0)::float as paid,
+                coalesce(sum(${balance}) filter (where s.stage <> 'cancelled'), 0)::float as balance,
+                coalesce(sum(s.refunded), 0)::float as refunded,
+                count(*)::int as all_rows
+           from (select o.stage, o.total::float as total,
+                        coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
+                        coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded
+                   from ${SALE_FROM} where ${where}) s
+          where ${payFilter}`,
+        args,
+      ),
+    ]);
+    const list = rows.map((r) => ({ ...r, balance: r.stage === 'cancelled' ? 0 : round2(Math.max(0, r.total - r.paid)) }));
     return {
       range: rg,
       rows: list,
+      // More sales in the range than the list shows (it shows the latest 500).
+      more: Math.max(0, sum.all_rows - list.length),
       totals: {
-        count: live.length,
-        total: round2(live.reduce((a, r) => a + r.total, 0)),
-        paid: round2(live.reduce((a, r) => a + r.paid, 0)),
-        balance: round2(live.reduce((a, r) => a + r.balance, 0)),
-        refunded: round2(list.reduce((a, r) => a + r.refunded, 0)),
+        count: sum.count,
+        total: round2(sum.total),
+        paid: round2(sum.paid),
+        balance: round2(sum.balance),
+        refunded: round2(sum.refunded),
       },
     };
   }

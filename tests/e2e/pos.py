@@ -164,8 +164,8 @@ def counter(browser, lang, email, password):
     cont_bg = page.locator('[data-testid="start-continue"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
     page.click('[data-testid="start-continue"]')
     page.wait_for_selector('[data-testid="pos-customer"]', timeout=15000)
-    cust_bg = page.locator('[data-testid="pos-customer"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
-    check(f"{tag} the customer is gold: the chosen customer in the sale and the Continue button", cust_bg == "rgb(247, 239, 221)" and cont_bg == "rgb(201, 165, 92)", f"{cust_bg} {cont_bg}")
+    cust_bg = page.locator('[data-testid="pos-customer-card"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
+    check(f"{tag} the customer is gold: the whole customer card in the sale and the Continue button", cust_bg == "rgb(247, 239, 221)" and cont_bg == "rgb(201, 165, 92)", f"{cust_bg} {cont_bg}")
     check(f"{tag} a new customer is mobile first, then name, and the sale opens for them", first == "start-phone" and sql(f"select count(*) from customers where phone = '+974{phone}'") == "1")
     # A new customer who already exists is refused, not picked.
     page.click('[data-testid="pos-change-customer"]'); page.click('[data-testid="start-new"]')
@@ -184,6 +184,20 @@ def counter(browser, lang, email, password):
           page.locator('[data-testid="m-chest_cm"]').count() == 0 and page.locator('[data-testid="thobe-measurements"]').count() == 1
           and page.locator('[data-testid="thobe-styles"]').count() == 0 and page.locator('[data-testid="thobe-preview"]').count() == 0
           and not page.locator('[data-testid="pay"]').is_visible())
+    tcard_bg = page.locator('[data-testid="thobe-customer-card"]').evaluate("e => getComputedStyle(e).backgroundColor")
+    check(f"{tag} the customer card on the thobe page is gold", tcard_bg == "rgb(247, 239, 221)", tcard_bg)
+    all_cloths = page.locator('[data-testid="thobe-fabric"] option').count() - 1
+    first_name = page.locator('[data-testid="thobe-fabric"] option').nth(1).inner_text().split(" · ")[0].strip()
+    page.fill('[data-testid="thobe-fabric-search"]', first_name[:4].lower())
+    narrowed = page.locator('[data-testid="thobe-fabric"] option').count() - 1
+    page.fill('[data-testid="thobe-fabric-search"]', "zzzz-no-cloth")
+    none = page.locator('[data-testid="thobe-fabric-none"]').count() == 1 and page.locator('[data-testid="thobe-fabric"] option').count() == 1
+    page.fill('[data-testid="thobe-fabric-search"]', first_name)
+    page.press('[data-testid="thobe-fabric-search"]', "Enter")
+    picked = page.locator('[data-testid="thobe-fabric"] option:checked').inner_text().split(" · ")[0].strip()
+    check(f"{tag} the cloth has a search: typing narrows the list, nothing found says so, Enter picks the first match",
+          all_cloths >= 2 and 1 <= narrowed <= all_cloths and none and picked == first_name
+          and page.locator('[data-testid="thobe-fabric-search"]').input_value() == "", f"{all_cloths} {narrowed} {picked!r} {first_name!r}")
     page.select_option('[data-testid="thobe-fabric"]', index=1)
     add_off = page.locator('[data-testid="thobe-add"]').is_disabled()
     # Measurements, every collar, cuff and detail with a remarks box, and the preview: their own screen.
@@ -280,6 +294,10 @@ def counter(browser, lang, email, password):
     on_sale = page.locator('[data-testid="print-thobe-sheet"]').count()
     page.goto(ADMIN + "/sales"); page.wait_for_selector('[data-testid="sales-search"]', timeout=15000)
     page.fill('[data-testid="sales-search"]', tnum); page.wait_for_timeout(1800)
+    foot = page.locator('[data-testid="sales-total-row"]')
+    check(f"{tag} the Sales list shows the period and its total, with a total row under the list",
+          page.locator('[data-testid="sales-range"]').count() == 1 and foot.count() == 1
+          and page.locator('[data-testid="sales-range-total"]').inner_text() in foot.inner_text(), foot.inner_text() if foot.count() else "")
     check(f"{tag} a sale with thobes has the thobe print on its sale page and in the Sales list",
           on_sale == 1 and page.locator(f'[data-testid="print-thobe-{tnum}"]').count() == 1, f"{on_sale} {tnum}")
     sheet = page.context.new_page()
@@ -321,6 +339,15 @@ def counter(browser, lang, email, password):
     page.wait_for_timeout(1500)
     check(f"{tag} the balance (QAR {total - 100:.2f}) is taken on the order; nothing left to pay",
           page.locator('[data-testid="balance-due"]').count() == 0 and sql(f"select sum(amount)::numeric(10,2) from payments where order_id = '{order}'") == f"{total:.2f}", sql(f"select sum(amount) from payments where order_id = '{order}'"))
+
+    # ---- quotations are switched off for now ----
+    page.goto(ADMIN + "/quotations"); page.wait_for_timeout(1200)
+    on_drafts = page.url.endswith("/drafts")
+    page.goto(ADMIN + "/pos?mode=quotation"); page.wait_for_timeout(1500)
+    check(f"{tag} quotations are hidden: no menu links, /quotations opens Drafts, no Quotation button or 'New quotation' on the POS",
+          on_drafts and page.locator('a[href="/quotations"], a[href="/pos?mode=quotation"]').count() == 0
+          and page.locator('[data-testid="save-quotation"]').count() == 0 and page.locator("h1", has_text="quotation").count() == 0
+          and page.locator("h1", has_text="عرض سعر").count() == 0, page.url)
 
     # ---- every page opens ----
     bad = []
@@ -612,6 +639,9 @@ def workshop(browser, lang):
     check(f"{tag} an invoice shows the payments, not the measurements",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1, body[:200])
     page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measure-"]', timeout=15000)
+    check(f"{tag} the refund button reads دفع المتبقي in Arabic",
+          page.locator('[data-testid="record-refund"]').count() == 1 and page.locator('[data-testid="record-refund"]').inner_text().strip() == ("Record refund" if lang == "en" else "دفع المتبقي"),
+          page.locator('[data-testid="record-refund"]').all_inner_texts())
     check(f"{tag} the same order from the workshop has only a Measurements button; when and what was measured is on the Measurements page",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measured-"]').count() == 0)
     mbtn = page.locator('[data-testid^="measure-"]').first

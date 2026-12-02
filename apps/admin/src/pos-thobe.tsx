@@ -122,10 +122,10 @@ export function ThobeDesk({
   return (
     <div className="thobe-desk" data-testid="thobe-desk">
       <div className="stack">
-        <div className="card pad stack">
+        <div className="card pad stack cust-card" data-testid="thobe-customer-card">
           <div className="row spread">
             <h2>{t('Customer', 'العميل')}</h2>
-            <button className="btn sm ghost" data-testid="thobe-change-customer" onClick={() => onCustomer(null)}>{t('Change', 'تغيير')}</button>
+            <button className="btn sm secondary" data-testid="thobe-change-customer" onClick={() => onCustomer(null)}>{t('Change', 'تغيير')}</button>
           </div>
           <div><bdi className="strong">{customer.name ?? '—'}</bdi> <span className="small muted num">{phone(customer.phone)}</span></div>
           <Field label={t('Thobes for', 'الثياب لـ')}>

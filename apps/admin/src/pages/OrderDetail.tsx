@@ -306,7 +306,7 @@ export default function OrderDetail() {
                 <button className="btn sm secondary" data-testid="start-return" onClick={() => setReturnOpen({ qty: {}, method: o.payments.some((p) => p.provider === 'cash') ? 'cash' : o.payments[0]?.provider === 'card_machine' ? 'card' : 'sadad', restock: true, note: '' })}><RotateCcw size={13} /> {t('Return items', 'إرجاع أصناف')}</button>
               ) : null}
               {can('returns') && o.paid_at && refundable > 0 ? (
-                <button className="btn sm secondary" data-testid="record-refund" onClick={() => { setRefund({ amount: o.stage === 'cancelled' ? String(refundable) : '', reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'تسجيل استرداد')}</button>
+                <button className="btn sm secondary" data-testid="record-refund" onClick={() => { setRefund({ amount: o.stage === 'cancelled' ? String(refundable) : '', reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'دفع المتبقي')}</button>
               ) : null}
               {can('returns') && !['delivered', 'cancelled', 'out_for_delivery'].includes(o.stage) ? (
                 <button className="btn sm danger" onClick={() => setCancelOpen(true)}>{t('Cancel order', 'إلغاء الطلب')}</button>

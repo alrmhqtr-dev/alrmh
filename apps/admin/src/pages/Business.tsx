@@ -6,12 +6,13 @@ import { api, errorMessage, mediaUrl, shrinkImage, uploadImage } from '../lib/ap
 import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
 import { fill, waLink } from '../lib/whatsapp';
+import { QUOTATIONS } from '../lib/features';
 import { BranchSelect, Field, Input, Loading, PageHead, Select, TextArea, openPrint, useToast, confirmSave } from '../ui';
 
 type Section = 'company' | 'invoice' | 'barcode' | 'pos' | 'printing' | 'whatsapp';
 const TITLES: Record<Section, [string, string, string, string]> = {
   company: ['Company settings', 'إعدادات الشركة', 'The business details printed on receipts and thobe sheets.', 'بيانات النشاط المطبوعة على الإيصالات وأوراق الثوب.'],
-  invoice: ['Receipt settings', 'إعدادات الإيصال', 'What appears on receipts and quotations.', 'ما يظهر في الإيصالات وعروض الأسعار.'],
+  invoice: ['Receipt settings', 'إعدادات الإيصال', 'What appears on receipts.', 'ما يظهر في الإيصالات.'],
   barcode: ['Barcode settings', 'إعدادات الباركود', 'Size and content of product labels.', 'مقاس ومحتوى ملصقات المنتجات.'],
   pos: ['Point of sale', 'نقطة البيع', 'How the counter works.', 'طريقة عمل نقطة البيع.'],
   printing: ['Printing', 'الطباعة', 'Receipts and A4 thobe sheets print from the browser to the printer installed on the counter PC (80 mm receipt printers included).', 'تُطبع الإيصالات وأوراق الثوب A4 من المتصفح إلى الطابعة المثبتة على جهاز المحل (بما فيها طابعات الإيصالات 80 مم).'],
@@ -128,7 +129,7 @@ export function BusinessPage({ section: fixed }: { section?: Section }) {
             <div className="grid k3">
               {pick('receipt_paper', t('Receipt paper', 'ورق الإيصال'), [['80mm', '80 mm'], ['58mm', '58 mm'], ['a4', 'A4']])}
               {numf('receipt_copies', t('Receipt copies', 'نسخ الإيصال'))}
-              {pick('invoice_paper', t('Quotation paper', 'ورق عرض السعر'), [['a4', 'A4'], ['a5', 'A5']])}
+              {QUOTATIONS ? pick('invoice_paper', t('Quotation paper', 'ورق عرض السعر'), [['a4', 'A4'], ['a5', 'A5']]) : null}
             </div>
             {check('auto_print', t('Open the receipt to print as soon as a sale is complete', 'فتح الإيصال للطباعة فور إتمام البيع'))}
             <div className="note">

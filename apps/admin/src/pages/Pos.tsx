@@ -13,6 +13,7 @@ import { type Cloth, type Style } from '../thobe-options';
 import { type Measurement } from '../measure';
 import { ThobeDesk } from '../pos-thobe';
 import { CustomerStart } from '../pos-start';
+import { QUOTATIONS } from '../lib/features';
 import { CART_PRINT_KEY } from '../print/cart';
 
 type Items = {
@@ -60,7 +61,7 @@ const key = () => Math.random().toString(36).slice(2);
 /** Who the sale is for, in the sale panel, with a way to change. Every sale has a customer. */
 function SaleCustomer({ customer, onChange }: { customer: Cust; onChange: () => void }) {
   return (
-    <div className="row spread cust-card" data-testid="pos-customer">
+    <div className="row spread" data-testid="pos-customer">
       <div>
         <bdi className="strong">{customer.name}</bdi>
         <div className="small secondary num">{phone(customer.phone)}</div>
@@ -196,7 +197,9 @@ export default function Pos() {
   const [draftId, setDraftId] = useState<string | null>(params.get('draft'));
   const [thobe, setThobe] = useState({ memberId: '', collarId: '', cuffId: '', fabricId: '', metres: '', qty: '1', remarks: '' });
   const [addMember, setAddMember] = useState<{ name: string; relation: string; size: string } | null>(null);
-  const mode = (params.get('mode') as 'draft' | 'quotation' | null) ?? null;
+  // Quotations are switched off for now (lib/features): /pos?mode=quotation opens a normal sale.
+  const asked = (params.get('mode') as 'draft' | 'quotation' | null) ?? null;
+  const mode = asked === 'quotation' && !QUOTATIONS ? null : asked;
   const searchRef = useRef<HTMLInputElement>(null);
 
   // The register's branch is where this sale happens.
@@ -459,10 +462,10 @@ export default function Pos() {
         </div>
 
         <div className="pos-cart">
-          <div className="card pad stack">
+          <div className={`card pad stack ${customer ? 'cust-card' : ''}`} data-testid="pos-customer-card">
             {customer ? <SaleCustomer customer={customer} onChange={() => { setCustomer(null); setPoints(''); setDeliver(''); }} /> : null}
             {cust.data ? (
-              <div className="small secondary">{L(cust.data.tier.tier)} · {t('points', 'النقاط')} <b className="num">{num(cust.data.balance)}</b></div>
+              <div className="small">{L(cust.data.tier.tier)} · {t('points', 'النقاط')} <b className="num">{num(cust.data.balance)}</b></div>
             ) : null}
           </div>
           <div className="card pad stack" style={{ gap: 8 }}>
@@ -540,9 +543,9 @@ export default function Pos() {
                 {q.hasThobes ? <button className="btn secondary" data-testid="print-cart-thobe" onClick={() => printCart('thobe')}><Ruler size={16} /> {t('Print thobe', 'طباعة الثوب')}</button> : null}
               </div>
             ) : null}
-            <div className="grid k2" style={{ gap: 8 }}>
+            <div className={QUOTATIONS ? 'grid k2' : 'grid'} style={{ gap: 8 }}>
               <button className="btn secondary" data-testid="save-draft" disabled={!lines.length || save.isPending} onClick={() => save.mutate('draft')}>{t('Save draft', 'حفظ مسودة')}</button>
-              <button className="btn secondary" data-testid="save-quotation" disabled={!lines.length || save.isPending} onClick={() => save.mutate('quotation')}>{t('Quotation', 'عرض سعر')}</button>
+              {QUOTATIONS ? <button className="btn secondary" data-testid="save-quotation" disabled={!lines.length || save.isPending} onClick={() => save.mutate('quotation')}>{t('Quotation', 'عرض سعر')}</button> : null}
             </div>
             {mode !== 'draft' && mode !== 'quotation' ? (
               <button className="btn big-btn pay" data-testid="pay" disabled={!q || !customer || Boolean(quoteError) || Boolean(q.stockError) || Boolean(reg.data && !reg.data.open && reg.data.required)} onClick={() => setPaying(true)}>

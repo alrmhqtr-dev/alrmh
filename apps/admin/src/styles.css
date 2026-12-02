@@ -465,3 +465,13 @@ textarea.input.notes { min-height: 96px; resize: vertical; }
 .order-sheet .sheet-stage-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2mm 4mm; margin-top: 1.2mm; }
 .order-sheet .sheet-stage { display: flex; align-items: center; gap: 1.6mm; font-size: 10pt; font-weight: 600; line-height: 1.15; white-space: nowrap; }
 .order-sheet .sheet-box { width: 5mm; height: 5mm; border: 1.5px solid #000; border-radius: 1mm; flex: none; background: #fff; }
+
+/* Cloth choice: a search box above the list. */
+.cloth-pick { display: grid; gap: 6px; }
+.cloth-search { position: relative; }
+.cloth-search svg { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.cloth-search .input { padding-inline-start: 32px; }
+
+/* A list's total row for the period chosen. */
+tfoot tr.total-row td { font-weight: 700; border-top: 2px solid var(--border); background: var(--subtle); }
+tfoot tr.total-row td.num { white-space: nowrap; }

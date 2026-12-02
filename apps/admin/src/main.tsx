@@ -47,6 +47,7 @@ import Roles from './pages/Roles';
 import Import from './pages/Import';
 import { ListPage } from './pages/ListPage';
 import { LISTS } from './lists';
+import { QUOTATIONS } from './lib/features';
 import Print from './print/Print';
 
 function LangSwitch({ dark }: { dark?: boolean }) {
@@ -392,7 +393,7 @@ function Shell() {
               <Route path="/audit" element={<Guard perms={['audit']}><Audit /></Guard>} />
               <Route path="/sales" element={<Sales />} />
               <Route path="/drafts" element={<Drafts kind="draft" />} />
-              <Route path="/quotations" element={<Drafts kind="quotation" />} />
+              <Route path="/quotations" element={QUOTATIONS ? <Drafts kind="quotation" /> : <Navigate to="/drafts" replace />} />
               <Route path="/returns" element={<Returns />} />
               <Route path="/shipments" element={<Shipments />} />
               <Route path="/registers" element={<Registers />} />

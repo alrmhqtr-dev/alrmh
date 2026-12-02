@@ -43,7 +43,7 @@ export function Sales() {
     setParams(p);
   };
   const qs = new URLSearchParams({ from: range.from, to: range.to, ...(branch ? { branch } : {}), ...(channel ? { channel } : {}), ...(payment ? { payment } : {}), ...(q ? { q } : {}) });
-  const list = useQuery({ queryKey: ['sales', qs.toString()], queryFn: () => api<{ rows: SaleRow[]; totals: { count: number; total: number; paid: number; balance: number; refunded: number } }>(`/sales?${qs}`) });
+  const list = useQuery({ queryKey: ['sales', qs.toString()], queryFn: () => api<{ rows: SaleRow[]; more?: number; totals: { count: number; total: number; paid: number; balance: number; refunded: number } }>(`/sales?${qs}`) });
   return (
     <div className="stack lg">
       <PageHead title={channel === 'pos' ? t('POS list', 'قائمة نقطة البيع') : t('All sales', 'كل المبيعات')} sub={t('Counter sales, app orders and orders placed at a visit, with what was paid and what is still due.', 'مبيعات نقطة البيع وطلبات التطبيق والطلبات في الزيارة، مع المدفوع والمتبقي.')}>
@@ -67,6 +67,10 @@ export function Sales() {
         <Loading />
       ) : (
         <>
+          <div className="row spread wrap" data-testid="sales-range">
+            <h2>{range.from === range.to ? date(range.from) : `${date(range.from)} – ${date(range.to)}`}</h2>
+            <div className="strong">{t('Total for the period', 'إجمالي الفترة')}: <span className="num" data-testid="sales-range-total">{money(list.data.totals.total)}</span></div>
+          </div>
           <div className="grid k4">
             <div className="card pad kpi"><div className="overline">{t('Sales', 'الفواتير')}</div><div className="value num">{list.data.totals.count}</div></div>
             <div className="card pad kpi"><div className="overline">{t('Total', 'الإجمالي')}</div><div className="value num">{money(list.data.totals.total)}</div></div>
@@ -113,6 +117,17 @@ export function Sales() {
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="total-row" data-testid="sales-total-row">
+                    <td colSpan={7}>
+                      {t('Total', 'الإجمالي')} · {t(`${list.data.totals.count} sales`, `${list.data.totals.count} فاتورة`)}
+                      {list.data.more ? <span className="small muted"> · {t(`latest ${list.data.rows.length} listed; the total covers all ${list.data.rows.length + list.data.more}`, `آخر ${list.data.rows.length} معروضة؛ الإجمالي يشمل ${list.data.rows.length + list.data.more}`)}</span> : null}
+                    </td>
+                    <td className="right num">{money(list.data.totals.total)}</td>
+                    <td className="right num">{list.data.totals.balance ? money(list.data.totals.balance) : '—'}</td>
+                    <td />
+                  </tr>
+                </tfoot>
               </table>
             ) : (
               <Empty>{t('No sales in this period.', 'لا مبيعات في هذه الفترة.')}</Empty>

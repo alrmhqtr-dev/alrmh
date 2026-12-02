@@ -6,7 +6,7 @@ import { L, t } from '../lib/i18n';
 import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave } from '../ui';
 
 export const PERM_TEXT: Record<string, [string, string, string, string]> = {
-  pos: ['Sell at the counter', 'البيع في نقطة البيع', 'Sales, drafts, quotations, own cash register, balance payments', 'المبيعات والمسودات وعروض الأسعار وصندوقه والدفعات المتبقية'],
+  pos: ['Sell at the counter', 'البيع في نقطة البيع', 'Sales, drafts, own cash register, balance payments', 'المبيعات والمسودات وصندوقه والدفعات المتبقية'],
   'pos.discount': ['Change prices and give discounts', 'تغيير الأسعار ومنح الخصومات', 'At the counter', 'في نقطة البيع'],
   returns: ['Returns, cancellations and refunds', 'المرتجعات والإلغاء والاسترداد', '', ''],
   workshop: ['Workshop and tailoring', 'الورشة والخياطة', 'Move orders, measurements, appointments, thobe photos', 'نقل الطلبات والمقاسات والمواعيد وصور الأثواب'],
