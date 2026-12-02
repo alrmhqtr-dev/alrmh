@@ -466,9 +466,9 @@ tr.late td .muted, tr.late td .secondary { color: #a3302f; }
 
 /* Thobe sheet: the workshop stages with a box for the tailor to tick. */
 .order-sheet .sheet-stages { margin-top: 2.5mm; border: 1.2px solid #777; border-radius: 4px; padding: 1.5mm 2.5mm 2mm; break-inside: avoid; }
-.order-sheet .sheet-stage-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2mm 4mm; margin-top: 1.2mm; }
-.order-sheet .sheet-stage { display: flex; align-items: center; gap: 1.6mm; font-size: 10pt; font-weight: 600; line-height: 1.15; white-space: nowrap; }
-.order-sheet .sheet-box { width: 5mm; height: 5mm; border: 1.5px solid #000; border-radius: 1mm; flex: none; background: #fff; }
+.order-sheet .sheet-stage-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2mm 3mm; margin-top: 1.2mm; }
+.order-sheet .sheet-stage { display: flex; align-items: center; gap: 1.4mm; font-size: 9pt; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.order-sheet .sheet-box { width: 4.5mm; height: 4.5mm; border: 1.5px solid #000; border-radius: 1mm; flex: none; background: #fff; }
 
 /* Cloth choice: a search box above the list. */
 .cloth-pick { display: grid; gap: 6px; }

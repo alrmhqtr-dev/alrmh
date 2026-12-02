@@ -288,8 +288,8 @@ function ThobeSheet({ r, biz, options, mode = 'order' }: { r: any; biz: Biz; opt
                 ))}
               </div>
             ) : null}
-            {/* The workshop stages, each with a box the tailor ticks as the thobe moves on. */}
-            {measure ? null : (
+            {/* The workshop stages, each with a box the tailor ticks as the thobe moves on (on the thobe sheet and the measurements print). */}
+            {(
               <div className="sheet-stages" data-testid={`sheet-stages-${k}`}>
                 <div className="sheet-notes-label">{t('Stages', 'المراحل')}</div>
                 <div className="sheet-stage-row">

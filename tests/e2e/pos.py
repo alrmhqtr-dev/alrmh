@@ -312,6 +312,7 @@ def counter(browser, lang, email, password):
     check(f"{tag} the A4 thobe sheet ends each thobe with the stages, each with a box for the tailor to tick",
           sheet.locator('[data-testid^="sheet-stages-"]').count() == len(sheet.locator('.order-thobe').all())
           and sheet.locator('[data-testid="sheet-stages-0"] .sheet-box').count() == 6
+          and sheet.evaluate("() => new Set([...document.querySelectorAll('[data-testid=sheet-stages-0] .sheet-stage')].map(e => Math.round(e.getBoundingClientRect().top))).size") == 1
           and stage_names == (["Taking measurements", "Cutting", "Sewing", "Quality inspection", "Ready for pickup", "Done"] if lang == "en" else ["أخذ المقاسات", "القص", "الخياطة", "التدقيق ومراجعة الجودة", "الملابس جاهزة", "تم الاستلام"])
           and sheet.evaluate("() => { const t = document.querySelector('[data-testid=order-thobe-0]').getBoundingClientRect(); const s = document.querySelector('[data-testid=sheet-stages-0]').getBoundingClientRect(); return s.bottom <= t.bottom + 1 && s.top > t.top + t.height / 2 }"), str(stage_names))
     check(f"{tag} the A4 thobe sheet draws the thobe with its collar, cuff, pocket and measurements marked, with the style remarks and no prices",
@@ -605,7 +606,7 @@ def workshop(browser, lang):
     mtxt = mp.locator('[data-testid="order-sheet"]').inner_text()
     check(f"{tag} the measurements print is one A4 page, with the measurements table, a Notes box and the date in the header (not under the table)",
           pdf_pages(mp) == 1 and mp.locator('[data-testid="sheet-notes-0"]').count() == 1 and mp.locator('[data-testid="sheet-measured"]').count() == 1
-          and mp.locator('[data-testid="order-sheet"] td.num').count() == 7 and mp.locator('[data-testid^="sheet-stages-"]').count() == 0
+          and mp.locator('[data-testid="order-sheet"] td.num').count() == 7 and mp.locator('[data-testid="sheet-stages-0"] .sheet-box').count() == 6
           and mtxt.count(mp.locator('[data-testid="sheet-measured"]').inner_text().split(" ", 1)[1]) == 1, mtxt[:160])
     check(f"{tag} the measurements print is the A4 sheet: drawn and marked, in full, with the collar, cuff and details",
           mp.locator('[data-testid="preview-sleeve_cm"]').text_content() == "63.5" and mp.locator('[data-testid="sheet-options"] .sheet-option').count() == 9
