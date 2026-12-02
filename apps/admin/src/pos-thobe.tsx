@@ -57,7 +57,6 @@ export function ThobeDesk({
   // The person's collar, cuff and detail remarks, as saved on the Measurements page.
   const notes = useMemo(() => styleNotesOf(member?.styles ?? member?.last_thobe?.style_notes), [member]);
   const drawn = drawnStyles(items, notes);
-  const written = Object.values(notes).filter((v) => v.trim()).length;
   const clothOf = (r: ClothRow) => items.fabrics.find((f) => f.id === r.fabricId);
   const ready = Boolean(member) && measured && rows.every(rowOk);
   const count = rows.reduce((a, r) => a + (rowOk(r) ? Number(r.qty) : 0), 0);
@@ -132,7 +131,7 @@ export function ThobeDesk({
           <Field label={t('Thobes for', 'الثياب لـ')}>
             <div className="chips">
               {family.map((m) => (
-                <button key={m.id} className={`chip ${member?.id === m.id ? 'on' : ''}`} data-testid={`thobe-member-${m.id}`} onClick={() => setMemberId(m.id)}>
+                <button key={m.id} className={`chip cust ${member?.id === m.id ? 'on' : ''}`} data-testid={`thobe-member-${m.id}`} onClick={() => setMemberId(m.id)}>
                   {m.name} · {RELATION[m.relation]}
                 </button>
               ))}
@@ -160,7 +159,6 @@ export function ThobeDesk({
             </button>
             <span className={`small ${measured ? 'secondary' : 'tone-error strong'}`} data-testid="thobe-measured-on">
               {member?.latest ? `${t('Taken', 'أُخذت')} ${date(member.latest.taken_at)}` : t('Not taken yet', 'لم تؤخذ بعد')}
-              {written ? <span className="secondary" data-testid="thobe-remarks-count"> · {t(`${written} style remarks`, `${written} ملاحظات على التفصيل`)}</span> : null}
             </span>
           </div>
         </div>

@@ -45,7 +45,8 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 
 export function StageBadge({ stage, thobes, channel }: { stage: string; thobes?: boolean; channel?: string }) {
   if (stage === 'delivered' && !thobes && (channel === 'pos' || channel === 'import')) return <span className="badge ok">{t('Completed', 'مكتمل')}</span>;
-  const tone = stage === 'delivered' ? 'ok' : stage === 'cancelled' || stage === 'payment_failed' ? 'error' : stage === 'ready' || stage === 'out_for_delivery' ? 'gold' : 'dark';
+  // Stages are blue; done is green, problems red.
+  const tone = stage === 'delivered' ? 'ok' : stage === 'cancelled' || stage === 'payment_failed' ? 'error' : stage === 'pending_payment' ? 'outline' : 'stage';
   return <span className={`badge ${tone}`}>{stageLabel(stage, thobes)}</span>;
 }
 
@@ -265,7 +266,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 
-/** Opens a print view in a new window (receipt, invoice, tailor ticket, labels…). */
+/** Opens a print view in a new window (receipt, A4 thobe sheet, labels…). */
 export function openPrint(path: string) {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   window.open(`${base}/print/${path}`, '_blank', 'noopener,width=900,height=900');

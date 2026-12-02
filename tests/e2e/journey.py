@@ -124,7 +124,11 @@ def journey(browser, lang, method, phone, name, reorder):
     admin.click('[data-testid="nav-appointments"]'); admin.wait_for_selector(f'[data-testid="appt-order-{name}"]', timeout=15000)
     with admin.context.expect_page() as tab_info:
         admin.click(f'[data-testid="appt-measure-{name}"]')
-    mtab = tab_info.value; mtab.wait_for_selector('[data-testid="measure-screen"]', timeout=15000)
+    mtab = tab_info.value; mtab.wait_for_selector('[data-testid="measure-screen"] [data-testid="measure-styles"]', timeout=15000)
+    # The collar, cuff and detail remarks are written on the Measurements page, with the measurements.
+    mtab.fill('[data-testid="style-note-collar-classic-qatari"]', "Stiffer collar")
+    mtab.fill('[data-testid="style-note-detail-pen"]', "Pen slot inside")
+    mtab.fill('[data-testid="style-note-cuff-double"]', "Cufflinks")
     for k, v in {"length_cm": 149, "shoulder_cm": 47, "chest_cm": 111, "waist_cm": 102, "sleeve_cm": 62, "neck_cm": 41, "cuff_cm": 24}.items():
         mtab.fill(f'[data-testid="m-{k}"]', str(v))
     mtab.click('[data-testid="measure-save"]')
@@ -132,7 +136,7 @@ def journey(browser, lang, method, phone, name, reorder):
     except Exception: pass
     check(f"{tag} measurements from a home visit open in their own tab, which closes once saved", mtab.is_closed())
     admin.bring_to_front()
-    admin.click(f'[data-testid="appt-order-{name}"]'); admin.wait_for_selector('[data-testid="style-note-collar-classic-qatari"]', timeout=15000)
+    admin.click(f'[data-testid="appt-order-{name}"]'); admin.wait_for_selector('[data-testid="po-cloth-0"]', timeout=15000); admin.wait_for_timeout(500)
     admin.select_option('[data-testid="po-cloth-0"]', "japanese-cotton")
     start = admin.input_value('[data-testid="po-metres-0"]')
     admin.click('[data-testid="po-metres-0-more"]'); admin.click('[data-testid="po-metres-0-less"]'); admin.click('[data-testid="po-metres-0-less"]')
@@ -141,9 +145,7 @@ def journey(browser, lang, method, phone, name, reorder):
     check(f"{tag}: the cloth length starts at the usual {fabric['metres']} m and the buttons move 0.5 m",
           float(start) == fabric["metres"] and float(stepped) == fabric["metres"] - 0.5, f"{start} {stepped}")
     admin.fill('[data-testid="po-qty-0"]', "2")
-    admin.fill('[data-testid="style-note-collar-classic-qatari"]', "Stiffer collar")
-    admin.fill('[data-testid="style-note-detail-pen"]', "Pen slot inside")
-    admin.fill('[data-testid="style-note-cuff-double"]', "Cufflinks")
+    no_boxes = admin.locator('[data-testid^="style-note-"]').count() == 0
     total = round(fabric["price_per_metre"] * 3.75, 2) * 2
     po_total = admin.locator('[data-testid="po-total"]').inner_text().replace(",", "")
     admin.check('[data-testid="po-paid"]'); admin.click('[data-testid="place-order"]')
@@ -151,7 +153,7 @@ def journey(browser, lang, method, phone, name, reorder):
     order_id = admin.url.rstrip("/").split("/")[-1]
     number = sql(f"select number from orders where id = '{order_id}'")
     check(f"{tag}: staff place the order at the visit (2 thobes of 3.75 m, QAR {total:.2f}, card machine, to collect from the branch); it starts at Taking measurements",
-          float("".join(ch for ch in po_total if ch.isdigit() or ch == ".")) == total and sql(f"select stage || ':' || total::numeric(10,2) from orders where id = '{order_id}'") == f"measured:{total:.2f}"
+          no_boxes and float("".join(ch for ch in po_total if ch.isdigit() or ch == ".")) == total and sql(f"select stage || ':' || total::numeric(10,2) from orders where id = '{order_id}'") == f"measured:{total:.2f}"
           and sql(f"select provider from payments where order_id = '{order_id}'") == "card_machine"
           and sql(f"select (snapshot->'thobe'->'style_notes'->>'collar:classic-qatari') || '|' || (snapshot->'thobe'->'style_notes'->>'detail:pen') || '|' || (snapshot->'thobe'->'collar'->>'id') from order_items where order_id = '{order_id}'") == "Stiffer collar|Pen slot inside|classic-qatari", f"{po_total} {sql(f'select stage, total from orders where id = {chr(39)}{order_id}{chr(39)}')}")
 

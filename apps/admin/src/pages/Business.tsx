@@ -10,11 +10,11 @@ import { BranchSelect, Field, Input, Loading, PageHead, Select, TextArea, openPr
 
 type Section = 'company' | 'invoice' | 'barcode' | 'pos' | 'printing' | 'whatsapp';
 const TITLES: Record<Section, [string, string, string, string]> = {
-  company: ['Company settings', 'إعدادات الشركة', 'The business details printed on receipts and invoices.', 'بيانات النشاط المطبوعة على الإيصالات والفواتير.'],
-  invoice: ['Invoice settings', 'إعدادات الفواتير', 'What appears on receipts, invoices and quotations.', 'ما يظهر في الإيصالات والفواتير وعروض الأسعار.'],
+  company: ['Company settings', 'إعدادات الشركة', 'The business details printed on receipts and thobe sheets.', 'بيانات النشاط المطبوعة على الإيصالات وأوراق الثوب.'],
+  invoice: ['Receipt settings', 'إعدادات الإيصال', 'What appears on receipts and quotations.', 'ما يظهر في الإيصالات وعروض الأسعار.'],
   barcode: ['Barcode settings', 'إعدادات الباركود', 'Size and content of product labels.', 'مقاس ومحتوى ملصقات المنتجات.'],
   pos: ['Point of sale', 'نقطة البيع', 'How the counter works.', 'طريقة عمل نقطة البيع.'],
-  printing: ['Printing', 'الطباعة', 'Receipts, invoices and tailor tickets print from the browser to the printer installed on the counter PC (80 mm receipt printers included).', 'تُطبع الإيصالات والفواتير وأوراق الخياط من المتصفح إلى الطابعة المثبتة على جهاز المحل (بما فيها طابعات الإيصالات 80 مم).'],
+  printing: ['Printing', 'الطباعة', 'Receipts and A4 thobe sheets print from the browser to the printer installed on the counter PC (80 mm receipt printers included).', 'تُطبع الإيصالات وأوراق الثوب A4 من المتصفح إلى الطابعة المثبتة على جهاز المحل (بما فيها طابعات الإيصالات 80 مم).'],
   whatsapp: ['WhatsApp messages', 'رسائل واتساب', 'Messages opened in WhatsApp from a sale or an order, ready to send. Use {name}, {number}, {total}, {balance}, {link}, {branch}.', 'رسائل تُفتح في واتساب من الفاتورة أو الطلب جاهزة للإرسال. استخدم {name} و{number} و{total} و{balance} و{link} و{branch}.'],
 };
 
@@ -67,7 +67,7 @@ export function BusinessPage({ section: fixed }: { section?: Section }) {
               {text('address_en', t('Address (English)', 'العنوان (إنجليزي)'), 'ltr')}
               {text('address_ar', t('Address (Arabic)', 'العنوان (عربي)'), 'rtl')}
             </div>
-            <Field label={t('Logo', 'الشعار')} hint={t('Printed at the top of receipts and invoices.', 'يُطبع أعلى الإيصالات والفواتير.')}>
+            <Field label={t('Logo', 'الشعار')} hint={t('Printed at the top of receipts and thobe sheets.', 'يُطبع أعلى الإيصالات وأوراق الثوب.')}>
               <div className="row">
                 {v.logo_url ? <img src={mediaUrl(v.logo_url)} alt="" style={{ height: 56, borderRadius: 8, border: '1px solid var(--border)' }} /> : <span className="small muted">{t('No logo', 'بدون شعار')}</span>}
                 {editable ? (
@@ -128,9 +128,7 @@ export function BusinessPage({ section: fixed }: { section?: Section }) {
             <div className="grid k3">
               {pick('receipt_paper', t('Receipt paper', 'ورق الإيصال'), [['80mm', '80 mm'], ['58mm', '58 mm'], ['a4', 'A4']])}
               {numf('receipt_copies', t('Receipt copies', 'نسخ الإيصال'))}
-              {pick('invoice_paper', t('Invoice paper', 'ورق الفاتورة'), [['a4', 'A4'], ['a5', 'A5']])}
-              {pick('ticket_paper', t('Tailor ticket paper', 'ورق ورقة الخياط'), [['80mm', '80 mm'], ['a5', 'A5'], ['a4', 'A4']])}
-              {numf('ticket_copies', t('Ticket copies', 'نسخ ورقة الخياط'), t('e.g. one for the cutter and one for the tailor.', 'مثلًا: نسخة للقصاص ونسخة للخياط.'))}
+              {pick('invoice_paper', t('Quotation paper', 'ورق عرض السعر'), [['a4', 'A4'], ['a5', 'A5']])}
             </div>
             {check('auto_print', t('Open the receipt to print as soon as a sale is complete', 'فتح الإيصال للطباعة فور إتمام البيع'))}
             <div className="note">

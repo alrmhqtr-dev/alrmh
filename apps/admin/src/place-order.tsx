@@ -6,7 +6,8 @@ import { api, errorMessage } from './lib/api';
 import { RELATION, money, num } from './lib/format';
 import { L, t } from './lib/i18n';
 import { Field, Input, Modal, Select, TextArea, useToast } from './ui';
-import { ClothSelect, MetresInput, StyleRemarks, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type Style, type StyleNotes } from './thobe-options';
+import { ClothSelect, MetresInput, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type Style } from './thobe-options';
+import { styleNotesOf } from './measure';
 
 type Catalogue = {
   collars: (Style & { active: boolean })[];
@@ -16,13 +17,13 @@ type Catalogue = {
 type Customer = {
   id: string;
   name: string | null;
-  family: { id: string; name: string; relation: string; latest: unknown | null }[];
+  family: { id: string; name: string; relation: string; latest: unknown | null; styles?: Record<string, string> | null; last_thobe?: { style_notes?: Record<string, string> | null } | null }[];
   addresses: { id: string; label: string; line1: string; area: string; is_default: boolean }[];
   tier: { tier: { name_en: string; name_ar: string; points_per_thobe: number } };
 };
-/** One kind of thobe: cloth, length, how many, and remarks against every collar, cuff and detail (nothing is chosen). */
-type Line = { fabricId: string; metres: string; qty: number; remarks: string; notes: StyleNotes };
-const blank = (): Line => ({ fabricId: '', metres: '', qty: 1, remarks: '', notes: {} });
+/** One kind of thobe: cloth, length and how many. The collar, cuff and detail remarks are the person's, from the Measurements page. */
+type Line = { fabricId: string; metres: string; qty: number; remarks: string };
+const blank = (): Line => ({ fabricId: '', metres: '', qty: 1, remarks: '' });
 
 /**
  * The order a customer places at their visit. They chose the type (collar) and
@@ -75,8 +76,10 @@ export function PlaceOrderModal({
         body: {
           memberId: memberId_,
           lines: lines.map((l) => {
-            const d = drawnStyles(options, l.notes);
-            return { collarId: d.collar?.id ?? null, cuffId: d.cuff?.id ?? null, fabricId: l.fabricId, metres: Number(l.metres), pocket: d.pocket, styleNotes: cleanNotes(l.notes), qty: Number(l.qty), remarks: l.remarks.trim() || null };
+            // Every thobe is written up with the person's remarks as saved on the Measurements page.
+            const notes = styleNotesOf(member_?.styles ?? member_?.last_thobe?.style_notes);
+            const d = drawnStyles(options, notes);
+            return { collarId: d.collar?.id ?? null, cuffId: d.cuff?.id ?? null, fabricId: l.fabricId, metres: Number(l.metres), pocket: d.pocket, styleNotes: cleanNotes(notes), qty: Number(l.qty), remarks: l.remarks.trim() || null };
           }),
           branchId: branchId_,
           appointmentId,
@@ -100,7 +103,7 @@ export function PlaceOrderModal({
       footer={
         <>
           <button className="btn secondary" onClick={onClose}>{t('Cancel', 'إلغاء')}</button>
-          <button className="btn" data-testid="place-order" disabled={!complete || !paid || place.isPending} onClick={() => place.mutate()}>
+          <button className="btn pay" data-testid="place-order" disabled={!complete || !paid || place.isPending} onClick={() => place.mutate()}>
             {t('Place order', 'تسجيل الطلب')} · {money(total)}
           </button>
         </>
@@ -135,7 +138,6 @@ export function PlaceOrderModal({
                   </button>
                 ) : null}
               </div>
-              <StyleRemarks options={options} notes={l.notes} onChange={(k, v) => set(i, { notes: { ...l.notes, [k]: v } })} />
               <div className="grid" style={{ gridTemplateColumns: 'minmax(180px, 2fr) auto 90px', alignItems: 'start' }}>
                 <ClothSelect cloths={fabrics} value={l.fabricId} testid={`po-cloth-${i}`} onChange={(f) => set(i, { fabricId: f?.id ?? '', metres: f ? Number(f.metres_per_thobe || 3.5).toFixed(2) : '' })} />
                 <MetresInput value={l.metres} onChange={(v) => set(i, { metres: v })} testid={`po-metres-${i}`} />

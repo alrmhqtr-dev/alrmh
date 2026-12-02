@@ -104,7 +104,7 @@ export const groups = (): NavGroup[] => [
     label: t('Thobe factory', 'مصنع الأثواب'),
     icon: Factory,
     items: [
-      { to: '/factory', label: t('Invoices', 'الفواتير'), icon: FileText },
+      { to: '/factory', label: t('Orders', 'الطلبات'), icon: FileText },
       { to: '/factory/photos', label: t('Thobe photos', 'صور الأثواب'), icon: Image },
       { to: '/orders', label: t('Workshop orders', 'طلبات الورشة'), icon: ClipboardList },
     ],
@@ -193,7 +193,7 @@ export const groups = (): NavGroup[] => [
     items: [
       { to: '/settings/company', label: t('Company settings', 'إعدادات الشركة'), icon: Settings2 },
       { to: '/branches', label: t('Business branches', 'فروع النشاط'), icon: Store },
-      { to: '/settings/invoice', label: t('Invoice settings', 'اعدادات الفواتير'), icon: FileText },
+      { to: '/settings/invoice', label: t('Receipt settings', 'إعدادات الإيصال'), icon: FileText },
       { to: '/settings/barcode', label: t('Barcode settings', 'إعدادات الباركود'), icon: Barcode },
       { to: '/printing', label: t('Receipt printers', 'طابعات الإيصالات'), icon: Printer },
       { to: '/tax-rates', label: t('Tax rates', 'معدلات الضرائب'), icon: Percent },

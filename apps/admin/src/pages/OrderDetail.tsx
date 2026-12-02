@@ -10,7 +10,6 @@ import { fill, receiptUrl, waLink, type Templates } from '../lib/whatsapp';
 import { openMeasure, type Measurement } from '../measure';
 import { Field, Input, Loading, Modal, PageHead, Select, StageBadge, TextArea, openPrint, useToast, confirmSave } from '../ui';
 import { nextStage } from './Orders';
-import { PhotoUploader } from './Factory';
 
 type Detail = {
   id: string;
@@ -59,7 +58,7 @@ type Detail = {
 
 export default function OrderDetail() {
   const { id = '' } = useParams();
-  // Opened from the invoices: the sale and its payments only, without measurements and workshop details.
+  // Opened from the Sales list: the sale and its payments only, without measurements and workshop details.
   const invoice = new URLSearchParams(useLocation().search).get('view') === 'invoice';
   const qc = useQueryClient();
   const toast = useToast();
@@ -139,7 +138,7 @@ export default function OrderDetail() {
   return (
     <div className="stack lg">
       <PageHead
-        title={`${invoice ? t('Invoice', 'الفاتورة') : t('Order', 'الطلب')} #${o.number}`}
+        title={`${invoice ? t('Sale', 'البيع') : t('Order', 'الطلب')} #${o.number}`}
         sub={
           <span className="row wrap" style={{ gap: 8 }}>
             <StageBadge stage={o.stage} thobes={isThobe} /> <span className="badge outline">{channelLabel(o.channel)}</span> {t('Placed', 'التاريخ')} {dateTime(o.created_at)}{o.expected_delivery ? ` · ${t('Due', 'التسليم')} ${date(o.expected_delivery)}` : ''}
@@ -147,21 +146,19 @@ export default function OrderDetail() {
         }
       >
         <button className="btn secondary" onClick={() => openPrint(`receipt/${o.id}`)}><Receipt size={16} /> {t('Receipt', 'إيصال')}</button>
-        <button className="btn secondary" onClick={() => openPrint(`invoice/${o.id}`)}><Printer size={16} /> {t('Invoice', 'فاتورة')}</button>
-        {isThobe ? <button className="btn secondary" data-testid="print-thobe-sheet" onClick={() => openPrint(`order/${o.id}`)}><Ruler size={16} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button> : null}
-        {isThobe && !invoice ? <button className="btn secondary" onClick={() => openPrint(`ticket/${o.id}`)}><Ruler size={16} /> {t('Tailor ticket', 'ورقة الخياط')}</button> : null}
+        {isThobe ? <button className="btn secondary" data-testid="print-thobe-sheet" onClick={() => openPrint(`order/${o.id}`)}><Printer size={16} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button> : null}
         {invoice ? <Link className="btn ghost" to={`/orders/${o.id}`}>{t('Open the order', 'فتح الطلب')}</Link> : null}
         {next && can('workshop') && !invoice ? (
-          <button className="btn" data-testid="detail-advance" disabled={move.isPending || (next === 'delivered' && o.balance > 0)} title={next === 'delivered' && o.balance > 0 ? t('Take the balance first', 'استلم المتبقي أولًا') : undefined} onClick={async () => (await confirmSave({ title: t(`Move #${o.number} to ${stageLabel(next, isThobe)}?`, `نقل الطلب #${o.number} إلى ${stageLabel(next, isThobe)}؟`), message: t('The customer will be notified.', 'سيتم إبلاغ العميل.'), ok: t('Move', 'نقل') })) && move.mutate(next)}>
+          <button className="btn stage" data-testid="detail-advance" disabled={move.isPending || (next === 'delivered' && o.balance > 0)} title={next === 'delivered' && o.balance > 0 ? t('Take the balance first', 'استلم المتبقي أولًا') : undefined} onClick={async () => (await confirmSave({ title: t(`Move #${o.number} to ${stageLabel(next, isThobe)}?`, `نقل الطلب #${o.number} إلى ${stageLabel(next, isThobe)}؟`), message: t('The customer will be notified.', 'سيتم إبلاغ العميل.'), ok: t('Move', 'نقل') })) && move.mutate(next)}>
             {t('Move to', 'نقل إلى')} {stageLabel(next, isThobe)} <ArrowRight size={16} className="flip-rtl" />
           </button>
         ) : null}
       </PageHead>
 
       {o.balance > 0 && o.stage !== 'cancelled' ? (
-        <div className="note gold row spread wrap" data-testid="balance-due">
+        <div className="note pay row spread wrap" data-testid="balance-due">
           <span>{t('Balance due', 'المبلغ المتبقي')}: <b className="num">{money(o.balance)}</b> · {t(`paid ${money(o.paid)} of ${money(o.total)}`, `دُفع ${money(o.paid)} من ${money(o.total)}`)}</span>
-          {can('pos') ? <button className="btn sm" data-testid="take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button> : null}
+          {can('pos') ? <button className="btn sm pay" data-testid="take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button> : null}
         </div>
       ) : null}
       {o.stage === 'cancelled' && refundable > 0 ? (
@@ -172,8 +169,6 @@ export default function OrderDetail() {
         <div className="stack lg">
           {thobes.map((it) => {
             const s = it.snapshot;
-            const m = o.measurements.find((x) => x.member_id === s.member?.id);
-            const appt = o.appointments.find((a) => a.member_id === s.member?.id);
             return (
               <div key={it.id} className="card pad stack">
                 <div className="row spread">
@@ -181,41 +176,22 @@ export default function OrderDetail() {
                     <h3>{t('Thobe for', 'ثوب لـ')} {s.member?.name} {it.qty > 1 ? <span className="badge dark">×{it.qty}</span> : null}</h3>
                     <div className="small secondary">{RELATION[s.member?.relation ?? 'self']}</div>
                   </div>
-                  <span className="num strong">{money(it.line_total)}</span>
-                </div>
-                <div className="grid k4">
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <div className="overline">{t('Collar, cuff and details', 'الياقة والكبك والتفاصيل')}</div>
-                    {s.thobe?.style_remarks?.length ? (
-                      <div className="stack" style={{ gap: 2 }} data-testid={`style-remarks-${it.id}`}>
-                        {s.thobe.style_remarks.map((x: any, i: number) => <div key={i} className="small"><span className="strong">{L(x)}</span>: <span dir="auto">{x.note}</span></div>)}
-                      </div>
-                    ) : s.thobe?.collar && !Object.keys(s.thobe?.style_notes ?? {}).some((k) => k.includes(':')) ? (
-                      <div className="strong">
-                        {L(s.thobe.collar)}{s.thobe.cuff ? ` · ${L(s.thobe.cuff)}` : ''}{s.thobe.pocket ? ` · ${t('chest pocket', 'جيب صدر')}` : ''}
-                        {['collar', 'cuff', 'pocket'].map((k) => (s.thobe?.style_notes?.[k] ? <div key={k} className="small secondary" dir="auto">{s.thobe.style_notes[k]}</div> : null))}
-                      </div>
-                    ) : <div className="small secondary">{t('No remarks', 'لا ملاحظات')}</div>}
+                  <div className="row" style={{ gap: 10 }}>
+                    {!invoice && can('workshop', 'pos') && s.member?.id ? (
+                      <button className="btn sm secondary no-print" data-testid={`measure-${s.member.name}`} onClick={() => openMeasure(s.member.id)}>
+                        <Ruler size={14} /> {t('Measurements', 'المقاسات')}
+                      </button>
+                    ) : null}
+                    <span className="num strong">{money(it.line_total)}</span>
                   </div>
+                </div>
+                {/* Measurements, and the collar, cuff and detail remarks, are on the Measurements page only. */}
+                <div className="grid k4">
                   <div><div className="overline">{t('Cloth', 'القماش')}</div><div className="strong">{L(s.thobe?.fabric)}{s.thobe?.colour ? <span className="small secondary"> · {L(s.thobe.colour)}</span> : null}</div></div>
                   <div><div className="overline">{t('Length', 'الطول')}</div><div className="strong num">{s.thobe?.metres ? `${num(s.thobe.metres)} ${t('m', 'م')}` : '—'}</div></div>
                 </div>
                 {it.discount > 0 ? <div className="small tone-ok">{t('Discount', 'خصم')} −{money(it.discount)}</div> : null}
-                {s.remarks && !invoice ? <div className="note gold" style={{ whiteSpace: 'pre-line' }}>{t('Remarks', 'ملاحظات')}: “{s.remarks}”</div> : null}
-                {invoice ? null : <>
-                <div className="divider" />
-                {/* The measurements themselves are on the Measurements page only. */}
-                <div className="row spread">
-                  <div className={`small ${m ? 'secondary' : 'tone-error strong'}`} data-testid={`measured-${it.id}`}>
-                    {m ? `${t('Measurements taken', 'أُخذت المقاسات')} ${date(m.taken_at)}${m.tailor_name ? ` · ${m.tailor_name}` : ''}` : `${t('Not measured yet', 'لم تؤخذ المقاسات بعد')}${appt ? ` · ${t('visit booked', 'زيارة محجوزة')} ${dateTime(appt.starts_at)}` : ''}`}
-                  </div>
-                  {can('workshop', 'pos') && s.member?.id ? (
-                    <button className="btn sm secondary no-print" data-testid={`measure-${s.member.name}`} onClick={() => openMeasure(s.member.id)}>
-                      <Ruler size={14} /> {t('Measurements', 'المقاسات')}
-                    </button>
-                  ) : null}
-                </div>
-                </>}
+                {s.remarks && !invoice ? <div className="note" style={{ whiteSpace: 'pre-line' }} data-testid={`tailor-notes-${it.id}`}>{t('Notes for the tailor', 'ملاحظات للخياط')}: “{s.remarks}”</div> : null}
               </div>
             );
           })}
@@ -238,15 +214,12 @@ export default function OrderDetail() {
               </table>
             </div>
           ) : null}
-          {!invoice && (isThobe || o.photos.length) ? (
+          {!invoice && o.photos.length ? (
             <div className="card pad stack">
               <div className="overline">{t('Thobe photos', 'صور الأثواب')}</div>
-              {o.photos.length ? (
-                <div className="row wrap" style={{ gap: 10 }}>
-                  {o.photos.map((p) => <a key={p.id} href={mediaUrl(p.url)} target="_blank" rel="noreferrer"><img src={mediaUrl(p.url)} alt={p.caption ?? ''} title={p.caption ?? ''} style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10 }} /></a>)}
-                </div>
-              ) : null}
-              {can('workshop') ? <PhotoUploader orderId={o.id} onDone={refresh} /> : null}
+              <div className="row wrap" style={{ gap: 10 }}>
+                {o.photos.map((p) => <a key={p.id} href={mediaUrl(p.url)} target="_blank" rel="noreferrer"><img src={mediaUrl(p.url)} alt={p.caption ?? ''} title={p.caption ?? ''} style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10 }} /></a>)}
+              </div>
             </div>
           ) : null}
           {invoice ? null : <div className="card pad" data-testid="order-stages">
@@ -267,7 +240,7 @@ export default function OrderDetail() {
         </div>
 
         <div className="stack lg">
-          <div className="card pad stack">
+          <div className="card pad stack cust-card" data-testid="order-customer">
             <div className="overline">{t('Customer', 'العميل')}</div>
             {o.customer_id ? <Link to={`/customers/${o.customer_id}`} className="strong">{o.customer_name}</Link> : <span className="strong">{o.customer_name ?? t('Walk-in', 'زبون عابر')}</span>}
             <div className="secondary num">{o.phone ? phone(o.phone) : ''}</div>
@@ -298,7 +271,7 @@ export default function OrderDetail() {
               ))}
             </div>
           ) : null}
-          <div className="card pad stack" style={{ gap: 8 }}>
+          <div className="card pad stack pay-card" style={{ gap: 8 }} data-testid="order-payment">
             <div className="overline">{t('Payment', 'الدفع')}</div>
             {[
               [t('Subtotal', 'المجموع'), money(o.subtotal)],
@@ -345,12 +318,12 @@ export default function OrderDetail() {
       </div>
 
       {payOpen ? (
-        <Modal title={t('Take payment', 'استلام دفعة')} onClose={() => setPayOpen(null)} footer={<><button className="btn secondary" onClick={() => setPayOpen(null)}>{t('Cancel', 'إلغاء')}</button><button className="btn" data-testid="payment-save" disabled={!(Number(payOpen.amount) > 0) || takePayment.isPending} onClick={() => takePayment.mutate()}>{t('Save', 'حفظ')}</button></>}>
+        <Modal title={t('Take payment', 'استلام دفعة')} onClose={() => setPayOpen(null)} footer={<><button className="btn secondary" onClick={() => setPayOpen(null)}>{t('Cancel', 'إلغاء')}</button><button className="btn pay" data-testid="payment-save" disabled={!(Number(payOpen.amount) > 0) || takePayment.isPending} onClick={() => takePayment.mutate()}>{t('Save', 'حفظ')}</button></>}>
           <div className="note">{t(`Due: ${money(o.balance)}`, `المستحق: ${money(o.balance)}`)}</div>
           <div className="grid k2">
             <Field label={t('Amount', 'المبلغ')}><Input data-testid="payment-amount" type="number" min={0} max={o.balance} value={payOpen.amount} onChange={(e) => setPayOpen({ ...payOpen, amount: e.target.value })} /></Field>
             <Field label={t('Method', 'الطريقة')}>
-              <Select value={payOpen.method} onChange={(e) => setPayOpen({ ...payOpen, method: e.target.value })}>{['cash', 'card', 'bank_transfer', 'cheque'].map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}</Select>
+              <Select value={payOpen.method} onChange={(e) => setPayOpen({ ...payOpen, method: e.target.value })}>{['cash', 'card', 'bank_transfer'].map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}</Select>
             </Field>
           </div>
           {payOpen.method !== 'cash' ? <Field label={t('Reference (optional)', 'المرجع (اختياري)')}><Input value={payOpen.reference} onChange={(e) => setPayOpen({ ...payOpen, reference: e.target.value })} /></Field> : null}

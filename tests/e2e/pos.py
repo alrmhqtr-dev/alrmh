@@ -122,12 +122,21 @@ def counter(browser, lang, email, password):
               page.locator('[data-testid="order-discount"], input[aria-label="Discount on sale"], input[aria-label="خصم على الفاتورة"]').count() == 0)
         page.fill('[data-testid="line-discount-0"]', "")
         page.wait_for_function("document.querySelector('[data-testid=cart-total]')?.textContent?.includes('120')", timeout=15000)
+    pay_bg = page.locator('[data-testid="pay"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
     page.click('[data-testid="pay"]')
     page.fill('[data-testid="pay-cash"]', "200")
     change = page.locator('[data-testid="pay-change"]').inner_text()
+    check(f"{tag} checkout is green and has no cheque: cash, card and bank transfer only",
+          pay_bg == "rgb(31, 122, 58)" and page.locator('[data-testid="pay-confirm"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)"
+          and page.locator('[data-testid="pay-cheque"]').count() == 0 and page.locator('[data-testid="pay-card"]').count() == 1
+          and not any(w in page.locator(".modal").inner_text() for w in ("Cheque", "cheque", "شيك")), pay_bg)
     with page.expect_popup(timeout=15000) as pop:
         page.click('[data-testid="pay-confirm"]')
         page.wait_for_selector('[data-testid="sale-done"]', timeout=15000)
+    done_text = page.locator('[data-testid="sale-done"]').inner_text()
+    check(f"{tag} the sale screen offers the receipt, without the A4 invoice or the tailor ticket",
+          page.locator('[data-testid="print-receipt"]').count() == 1
+          and not any(w in done_text for w in ("A4 invoice", "فاتورة A4", "Tailor ticket", "ورقة الخياط")), done_text[:200])
     receipt = pop.value
     receipt.wait_for_load_state(); receipt.wait_for_timeout(1800)
     number = page.locator('[data-testid="sale-number"]').inner_text().strip().lstrip("#")
@@ -152,8 +161,11 @@ def counter(browser, lang, email, password):
     page.fill('[data-testid="start-phone"]', phone)
     page.fill('[data-testid="start-name"]', "سالم المري" if lang == "ar" else "Salem Al-Marri")
     page.screenshot(path=f"{SHOTS}/pos-start-new-{lang}.png")
+    cont_bg = page.locator('[data-testid="start-continue"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
     page.click('[data-testid="start-continue"]')
     page.wait_for_selector('[data-testid="pos-customer"]', timeout=15000)
+    cust_bg = page.locator('[data-testid="pos-customer"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
+    check(f"{tag} the customer is gold: the chosen customer in the sale and the Continue button", cust_bg == "rgb(247, 239, 221)" and cont_bg == "rgb(201, 165, 92)", f"{cust_bg} {cont_bg}")
     check(f"{tag} a new customer is mobile first, then name, and the sale opens for them", first == "start-phone" and sql(f"select count(*) from customers where phone = '+974{phone}'") == "1")
     # A new customer who already exists is refused, not picked.
     page.click('[data-testid="pos-change-customer"]'); page.click('[data-testid="start-new"]')
@@ -215,7 +227,7 @@ def counter(browser, lang, email, password):
     page.screenshot(path=f"{SHOTS}/pos-thobe-{lang}.png", full_page=True)
     check(f"{tag} saving measurements returns to the thobe page; thobes couldn't be added before",
           saved == "1:98" and add_off and not page.locator('[data-testid="thobe-add"]').is_disabled()
-          and "4" in page.locator('[data-testid="thobe-remarks-count"]').inner_text()
+          and page.locator('[data-testid="thobe-remarks-count"]').count() == 0 and "remarks" not in page.locator('[data-testid="thobe-desk"]').inner_text()
           and "Not taken" not in page.locator('[data-testid="thobe-measured-on"]').inner_text(), saved)
     check(f"{tag} the thobe page has no preview (it's with the measurements); the cloth length + adds 0.5 m",
           page.locator('[data-testid="thobe-preview"]').count() == 0 and float(page.input_value('[data-testid="thobe-metres"]')) == float(metres) + 0.5, metres)
@@ -276,8 +288,14 @@ def counter(browser, lang, email, password):
     sheet.screenshot(path=f"{SHOTS}/print-order-{lang}.png", full_page=True)
     th = sheet.locator('[data-testid="order-thobe-0"]')
     text = sheet.locator('[data-testid="order-sheet"]').inner_text()
-    check(f"{tag} each thobe on the A4 sheet fits one page (2 thobes, 2 pages) with its Notes box",
+    stage_names = [x.strip() for x in sheet.locator('[data-testid="sheet-stages-0"] .sheet-stage').all_inner_texts()]
+    check(f"{tag} each thobe on the A4 sheet fits one page (2 thobes, 2 pages) with its Notes box and the six stages at the bottom",
           pdf_pages(sheet) == len(sheet.locator('.order-thobe').all()) and sheet.locator('[data-testid="sheet-notes-0"]').count() == 1, str(len(sheet.locator('.order-thobe').all())))
+    check(f"{tag} the A4 thobe sheet ends each thobe with the stages, each with a box for the tailor to tick",
+          sheet.locator('[data-testid^="sheet-stages-"]').count() == len(sheet.locator('.order-thobe').all())
+          and sheet.locator('[data-testid="sheet-stages-0"] .sheet-box').count() == 6
+          and stage_names == (["Taking measurements", "Cutting", "Sewing", "Quality inspection", "Ready for pickup", "Done"] if lang == "en" else ["أخذ المقاسات", "القص", "الخياطة", "التدقيق ومراجعة الجودة", "الملابس جاهزة", "تم الاستلام"])
+          and sheet.evaluate("() => { const t = document.querySelector('[data-testid=order-thobe-0]').getBoundingClientRect(); const s = document.querySelector('[data-testid=sheet-stages-0]').getBoundingClientRect(); return s.bottom <= t.bottom + 1 && s.top > t.top + t.height / 2 }"), str(stage_names))
     check(f"{tag} the A4 thobe sheet draws the thobe with its collar, cuff, pocket and measurements marked, with the style remarks and no prices",
           th.locator('[data-testid="preview-chest_cm"]').text_content() == "108" and th.locator('[data-testid="preview-sleeve_cm"]').text_content() == "60"
           and all(th.locator(f'[data-testid="preview-{x}"]').count() == 1 for x in ("collar", "cuff", "pocket"))
@@ -288,7 +306,17 @@ def counter(browser, lang, email, password):
     page.goto(f"{ADMIN}/orders/{order}")
     page.wait_for_selector('[data-testid="balance-due"]', timeout=15000)
     page.screenshot(path=f"{SHOTS}/pos-order-balance-{lang}.png", full_page=True)
+    head = page.locator(".page-head, main").first.inner_text()
+    check(f"{tag} the order page prints the receipt and the A4 thobe sheet only (no invoice or tailor ticket), with no photo upload",
+          page.locator('[data-testid="print-thobe-sheet"]').count() == 1
+          and page.locator("button", has_text="Tailor ticket").count() == 0 and page.locator("button", has_text="ورقة الخياط").count() == 0
+          and page.locator("main button", has_text="Invoice").count() == 0 and page.locator("main button", has_text="فاتورة").count() == 0
+          and page.locator('main input[type="file"]').count() == 0, head[:200])
+    check(f"{tag} order colours: the customer card gold, the payment green, the next stage blue",
+          page.locator('[data-testid="order-customer"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(247, 239, 221)" and page.locator('[data-testid="take-payment"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)"
+          and (page.locator('[data-testid="detail-advance"]').count() == 0 or page.locator('[data-testid="detail-advance"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 95, 191)"))
     page.click('[data-testid="take-payment"]')
+    check(f"{tag} Take payment has no cheque", page.locator('.modal select option[value="cheque"]').count() == 0 and page.locator('.modal select option[value="card"]').count() == 1)
     page.click('[data-testid="payment-save"]')
     page.wait_for_timeout(1500)
     check(f"{tag} the balance (QAR {total - 100:.2f}) is taken on the order; nothing left to pay",
@@ -393,9 +421,11 @@ def workshop(browser, lang):
     page.click(f'[data-testid="advance-{a["number"]}"]'); page.click('[data-testid="confirm-ok"]'); page.wait_for_timeout(1500)
     pill = page.locator(f'[data-testid="stage-{a["number"]}-measured"]')
     green = pill.evaluate("e => getComputedStyle(e).backgroundColor")
-    check(f"{tag} moving asks first (Cancel keeps the stage); then Measurements is ticked green and Cutting is the current stage",
+    now_bg = page.locator(f'[data-testid="stage-{a["number"]}-cutting"]').evaluate("e => getComputedStyle(e).backgroundColor")
+    check(f"{tag} the stages are blue: the current stage solid blue", now_bg == "rgb(31, 95, 191)", now_bg)
+    check(f"{tag} moving asks first (Cancel keeps the stage); then Measurements is ticked (light blue) and Cutting is the current stage",
           f"#{a['number']}" in asked and kept and sql(f"select stage from orders where id = '{a['orderId']}'") == "cutting"
-          and pill.get_attribute("data-state") == "done" and pill.locator("svg").count() == 1 and green == "rgb(227, 244, 232)"
+          and pill.get_attribute("data-state") == "done" and pill.locator("svg").count() == 1 and green == "rgb(232, 240, 252)"
           and page.locator(f'[data-testid="stage-{a["number"]}-cutting"]').get_attribute("data-state") == "now", f"{asked} {green}")
     page.screenshot(path=f"{SHOTS}/stages-moved-{lang}.png", full_page=True)
 
@@ -487,10 +517,11 @@ def workshop(browser, lang):
           all(c in ztext for c in cloths) and len(cloths) == 2 and ztext.count(f"Board {lang}") == 1
           and not any(w in ztext for w in ("Thobe ·", "ثوب ·", "Softer band")), ztext[:260])
     page.goto(ADMIN + f"/orders/{zorder}"); page.wait_for_selector('[data-testid="balance-due"]', timeout=15000)
-    check(f"{tag} the unpaid order shows its balance and 'nothing paid yet'; no measurements on the order page, only when they were taken and the Measurements button",
+    check(f"{tag} the unpaid order shows its balance and 'nothing paid yet'; nothing about measurements on the order page, only the Measurements button",
           page.locator('[data-testid="payment-row"]').count() == 0 and page.locator('[data-testid="payment-method"]').inner_text().strip() in ("Nothing paid yet", "لم يُدفع شيء بعد")
-          and page.locator('[data-testid^="measured-"]').count() == 2 and page.locator('[data-testid^="measure-"]').count() == 2
-          and not any(k in page.locator("main").inner_text() for k in ("Shoulder", "الكتف")), page.locator('[data-testid="payment-method"]').inner_text())
+          and page.locator('[data-testid^="measured-"]').count() == 0 and page.locator('[data-testid^="measure-"]').count() == 2
+          and not any(k in page.locator("main").inner_text() for k in ("Measurements taken", "أُخذت المقاسات", "Not measured yet", "لم تؤخذ المقاسات بعد"))
+          and not any(k in page.locator("main").inner_text() for k in ("Shoulder", "الكتف", "Softer band")) and page.locator('[data-testid^="style-remarks-"]').count() == 0, page.locator('[data-testid="payment-method"]').inner_text())
 
     # Asking before saving an edit
     page.goto(ADMIN + "/products"); page.wait_for_selector('table tbody tr', timeout=15000)
@@ -539,7 +570,7 @@ def workshop(browser, lang):
     mtxt = mp.locator('[data-testid="order-sheet"]').inner_text()
     check(f"{tag} the measurements print is one A4 page, with the measurements table, a Notes box and the date in the header (not under the table)",
           pdf_pages(mp) == 1 and mp.locator('[data-testid="sheet-notes-0"]').count() == 1 and mp.locator('[data-testid="sheet-measured"]').count() == 1
-          and mp.locator('[data-testid="order-sheet"] td.num').count() == 7
+          and mp.locator('[data-testid="order-sheet"] td.num').count() == 7 and mp.locator('[data-testid^="sheet-stages-"]').count() == 0
           and mtxt.count(mp.locator('[data-testid="sheet-measured"]').inner_text().split(" ", 1)[1]) == 1, mtxt[:160])
     check(f"{tag} the measurements print is the A4 sheet: drawn and marked, in full, with the collar, cuff and details",
           mp.locator('[data-testid="preview-sleeve_cm"]').text_content() == "63.5" and mp.locator('[data-testid="sheet-options"] .sheet-option').count() == 9
@@ -580,14 +611,14 @@ def workshop(browser, lang):
     body = page.locator("main").inner_text()
     check(f"{tag} an invoice shows the payments, not the measurements",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1, body[:200])
-    page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measured-"]', timeout=15000)
-    check(f"{tag} the same order from the workshop says when the measurements were taken; the measurements themselves are on the Measurements page",
-          page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measured-"]').count() >= 1)
+    page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measure-"]', timeout=15000)
+    check(f"{tag} the same order from the workshop has only a Measurements button; when and what was measured is on the Measurements page",
+          page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measured-"]').count() == 0)
     mbtn = page.locator('[data-testid^="measure-"]').first
-    stages = page.locator('[data-testid="order-stages"]').bounding_box(); photos = page.locator(".card", has_text="Thobe photos" if lang == "en" else "صور الأثواب").last.bounding_box()
+    stages = page.locator('[data-testid="order-stages"]').bounding_box()
     thobe_card = page.locator(".card", has_text="Thobe for" if lang == "en" else "ثوب لـ").first.bounding_box()
-    check(f"{tag} the order's stages sit below the thobe photos, in the same column as the thobe",
-          stages["y"] > photos["y"] + photos["height"] - 1 and abs(stages["x"] - thobe_card["x"]) < 2, f"{stages} {photos}")
+    check(f"{tag} the order's stages sit below the thobe, in the same column, with no photo upload",
+          stages["y"] > thobe_card["y"] + thobe_card["height"] - 1 and abs(stages["x"] - thobe_card["x"]) < 2 and page.locator('main input[type="file"]').count() == 0, f"{stages} {thobe_card}")
     label = mbtn.inner_text().strip()
     with page.context.expect_page() as tab_info:
         mbtn.click()

@@ -1,14 +1,14 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, Printer, Trash2 } from 'lucide-react';
-import { api, errorMessage, mediaUrl, shrinkImage, uploadImage } from '../lib/api';
+import { Printer, Trash2 } from 'lucide-react';
+import { api, errorMessage, mediaUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { t } from '../lib/i18n';
 import { THOBE_FLOW, date, dateTime, money, phone, stageLabel, todayQatar } from '../lib/format';
-import { Empty, Field, Input, Loading, Modal, PageHead, SearchBox, StageBadge, openPrint, useToast } from '../ui';
+import { Empty, Loading, Modal, PageHead, SearchBox, StageBadge, openPrint, useToast } from '../ui';
 
-/** مصنع الأثواب › الفواتير: every thobe order the workshop has to make, with its ticket. */
+/** مصنع الأثواب › الطلبات: every thobe order the workshop has to make, with its A4 thobe sheet. */
 export function FactoryInvoices() {
   const nav = useNavigate();
   const [q, setQ] = useState('');
@@ -18,12 +18,12 @@ export function FactoryInvoices() {
   const today = todayQatar();
   return (
     <div className="stack lg">
-      <PageHead title={t('Thobe factory · invoices', 'مصنع الأثواب · الفواتير')} sub={t('Thobe orders for the workshop. Print the ticket that travels with the cloth.', 'طلبات الثياب للورشة. اطبع الورقة التي ترافق القماش.')}>
+      <PageHead title={t('Thobe factory · orders', 'مصنع الأثواب · الطلبات')} sub={t('Thobe orders for the workshop. Print the A4 thobe sheet that travels with the cloth.', 'طلبات الثياب للورشة. اطبع ورقة الثوب A4 التي ترافق القماش.')}>
         <SearchBox value={q} onChange={setQ} placeholder={t('Order #, name or mobile', 'رقم الطلب أو الاسم أو الجوال')} />
       </PageHead>
       <div className="chips">
         {[['open', t('In the workshop', 'في الورشة')], ...THOBE_FLOW.map((s) => [s, stageLabel(s, true)]), ['', t('All', 'الكل')]].map(([v, label]) => (
-          <button key={v || 'all'} className={`chip ${stage === v ? 'on' : ''}`} onClick={() => setStage(v)}>{label}</button>
+          <button key={v || 'all'} className={`chip stage ${stage === v ? 'on' : ''}`} onClick={() => setStage(v)}>{label}</button>
         ))}
       </div>
       <div className="card table-wrap">
@@ -41,7 +41,7 @@ export function FactoryInvoices() {
                   <td className={`small ${o.expected_delivery && o.expected_delivery < today && !['delivered', 'cancelled', 'ready'].includes(o.stage) ? 'tone-error strong' : ''}`}>{date(o.expected_delivery)}</td>
                   <td className={`right num ${o.balance ? 'tone-gold' : 'muted'}`}>{o.balance ? money(o.balance) : '—'}</td>
                   <td className="right" onClick={(e) => e.stopPropagation()}>
-                    <button className="btn sm secondary" onClick={() => openPrint(`ticket/${o.id}`)}><Printer size={14} /> {t('Ticket', 'ورقة الخياط')}</button>
+                    <button className="btn sm secondary" data-testid={`factory-print-${o.number}`} onClick={() => openPrint(`order/${o.id}`)}><Printer size={14} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button>
                   </td>
                 </tr>
               ))}
@@ -53,45 +53,12 @@ export function FactoryInvoices() {
   );
 }
 
-/** Photos for a thobe order: a style the customer showed, or the finished thobe. */
-export function PhotoUploader({ orderId, onDone }: { orderId: string; onDone?: () => void }) {
-  const toast = useToast();
-  const file = useRef<HTMLInputElement>(null);
-  const [caption, setCaption] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true);
-    try {
-      const up = await uploadImage(await shrinkImage(f));
-      await api(`/orders/${orderId}/photos`, { body: { url: up.url, caption } });
-      setCaption('');
-      toast(t('Photo added.', 'تمت إضافة الصورة.'));
-      onDone?.();
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    } finally {
-      setBusy(false);
-      if (file.current) file.current.value = '';
-    }
-  };
-  return (
-    <div className="row wrap">
-      <Input placeholder={t('Caption (optional)', 'وصف (اختياري)')} value={caption} onChange={(e) => setCaption(e.target.value)} style={{ maxWidth: 260 }} />
-      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} />
-      <button className="btn secondary" disabled={busy} onClick={() => file.current?.click()}><Camera size={16} /> {busy ? t('Uploading…', 'جارٍ الرفع…') : t('Add photo', 'إضافة صورة')}</button>
-    </div>
-  );
-}
-
 export function ThobePhotos() {
   const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const [view, setView] = useState<any>(null);
-  const [addFor, setAddFor] = useState('');
-  const orders = useQuery({ queryKey: ['factory', addFor], queryFn: () => api<any[]>(`/orders?kind=thobe&q=${encodeURIComponent(addFor)}`), enabled: addFor.length >= 3 });
   const list = useQuery({ queryKey: ['photos', q], queryFn: () => api<any[]>(`/thobe-photos${q ? `?q=${encodeURIComponent(q)}` : ''}`) });
   const del = useMutation({
     mutationFn: (id: string) => api(`/thobe-photos/${id}/delete`, { method: 'POST' }),
@@ -101,25 +68,11 @@ export function ThobePhotos() {
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
-  const target = orders.data?.find((o) => o.number.toLowerCase() === addFor.toLowerCase() || o.number.toLowerCase() === `ar-${addFor}`.toLowerCase());
   return (
     <div className="stack lg">
-      <PageHead title={t('Thobe photos', 'صور الأثواب')} sub={t('Styles customers asked for and finished thobes, linked to their orders.', 'التصاميم التي طلبها العملاء والثياب الجاهزة، مرتبطة بطلباتها.')}>
+      <PageHead title={t('Thobe photos', 'صور الأثواب')} sub={t('Photos added to thobe orders before, linked to their orders.', 'صور أُضيفت سابقًا لطلبات الثياب، مرتبطة بطلباتها.')}>
         <SearchBox value={q} onChange={setQ} placeholder={t('Order #, name or caption', 'رقم الطلب أو الاسم أو الوصف')} />
       </PageHead>
-      {can('workshop') ? (
-        <div className="card pad stack">
-          <Field label={t('Add a photo to order', 'إضافة صورة لطلب')} hint={t('Type the order number, e.g. 10530.', 'اكتب رقم الطلب، مثل 10530.')}>
-            <Input value={addFor} onChange={(e) => setAddFor(e.target.value.trim().replace(/^#?ar-?/i, ''))} placeholder="10530" dir="ltr" style={{ maxWidth: 220 }} />
-          </Field>
-          {target ? (
-            <div className="stack" style={{ gap: 6 }}>
-              <div className="small secondary">#{target.number} · {target.customer_name}</div>
-              <PhotoUploader orderId={target.id} onDone={() => qc.invalidateQueries({ queryKey: ['photos'] })} />
-            </div>
-          ) : addFor.length >= 3 && orders.data ? <div className="small muted">{t('No thobe order with that number.', 'لا يوجد طلب ثياب بهذا الرقم.')}</div> : null}
-        </div>
-      ) : null}
       {!list.data ? <Loading /> : list.data.length ? (
         <div className="tiles" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
           {list.data.map((p) => (

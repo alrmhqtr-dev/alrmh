@@ -15,6 +15,13 @@
   --gold-ink: #7a5a1c;
   --ok: #276b2b;
   --ok-soft: #e8f3e8;
+  /* Colour by meaning: gold for the customer, green for payment and checkout, blue for order stages. */
+  --pay: #1f7a3a;
+  --pay-strong: #17602d;
+  --pay-soft: #e6f4ea;
+  --blue: #1f5fbf;
+  --blue-strong: #174a96;
+  --blue-soft: #e8f0fc;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
@@ -164,7 +171,7 @@ td.center, th.center { text-align: center; }
 .timeline { display: flex; flex-direction: column; }
 .tl-item { display: flex; gap: 12px; }
 .tl-dot { width: 18px; display: flex; flex-direction: column; align-items: center; }
-.tl-dot span { width: 12px; height: 12px; border-radius: 6px; background: var(--inverse); margin-top: 4px; }
+.tl-dot span { width: 12px; height: 12px; border-radius: 6px; background: var(--blue); margin-top: 4px; }
 .tl-dot span.off { background: #fff; border: 1.5px solid var(--border); }
 .tl-dot i { width: 2px; flex: 1; background: var(--border); min-height: 18px; }
 .tl-body { padding-bottom: 14px; }
@@ -359,8 +366,8 @@ textarea.input.notes { min-height: 96px; resize: vertical; }
 /* Workshop orders as a list: every stage of the order as a pill. */
 .stage-track { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 .stage-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-size: 12px; line-height: 18px; white-space: nowrap; border: 1px solid var(--border); color: var(--muted); background: var(--canvas); }
-.stage-pill.done { background: #e3f4e8; border-color: #9fd3ae; color: #17602f; font-weight: 600; }
-.stage-pill.now { background: var(--inverse); border-color: var(--inverse); color: #fff; font-weight: 600; }
+.stage-pill.done { background: var(--blue-soft); border-color: #a9c3ec; color: var(--blue-strong); font-weight: 600; }
+.stage-pill.now { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .stage-table td { vertical-align: middle; }
 .stage-table tr.late td:first-child { box-shadow: inset 3px 0 0 var(--error); }
 .nowrap { white-space: nowrap; }
@@ -426,3 +433,35 @@ textarea.input.notes { min-height: 96px; resize: vertical; }
 
 /* Recording or editing measurements from the customer pages: a screen of its own, with the preview. */
 @media (min-width: 1101px) { .measure-page .sticky-preview { position: sticky; top: 70px; } }
+
+/* Gold: the customer. */
+.btn.gold:hover:not(:disabled) { background: #b8934a; }
+.cust-card { background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--r-md); }
+.row.cust-card { padding: 10px 12px; }
+.card.cust-card { border-radius: var(--r-lg); }
+.cust-card .overline { color: var(--gold-ink); }
+.choice-card.cust svg { color: var(--gold-ink); }
+.choice-card.cust:hover { border-color: var(--gold); background: var(--gold-soft); }
+.chip.cust.on { background: var(--gold); border-color: var(--gold); color: var(--text); }
+
+/* Green: payment and checkout. */
+.btn.pay { background: var(--pay); border-color: var(--pay); color: #fff; }
+.btn.pay:hover:not(:disabled) { background: var(--pay-strong); border-color: var(--pay-strong); }
+.note.pay { background: var(--pay-soft); color: var(--pay-strong); }
+.card.pay-card { border-color: var(--pay); border-top: 4px solid var(--pay); }
+.pay-card .overline { color: var(--pay); }
+
+/* Blue: the stages of an order. */
+.btn.stage { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.stage:hover:not(:disabled) { background: var(--blue-strong); border-color: var(--blue-strong); }
+.badge.stage { background: var(--blue-soft); color: var(--blue-strong); }
+.chip.stage.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip.on .muted { color: rgba(255, 255, 255, .85); }
+.btn.secondary.stage-next { color: var(--blue-strong); border-color: #a9c3ec; }
+.btn.secondary.stage-next:hover:not(:disabled) { background: var(--blue-soft); border-color: var(--blue); }
+
+/* Thobe sheet: the workshop stages with a box for the tailor to tick. */
+.order-sheet .sheet-stages { margin-top: 2.5mm; border: 1.2px solid #777; border-radius: 4px; padding: 1.5mm 2.5mm 2mm; break-inside: avoid; }
+.order-sheet .sheet-stage-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2mm 4mm; margin-top: 1.2mm; }
+.order-sheet .sheet-stage { display: flex; align-items: center; gap: 1.6mm; font-size: 10pt; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.order-sheet .sheet-box { width: 5mm; height: 5mm; border: 1.5px solid #000; border-radius: 1mm; flex: none; background: #fff; }

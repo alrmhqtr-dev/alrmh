@@ -60,18 +60,18 @@ const key = () => Math.random().toString(36).slice(2);
 /** Who the sale is for, in the sale panel, with a way to change. Every sale has a customer. */
 function SaleCustomer({ customer, onChange }: { customer: Cust; onChange: () => void }) {
   return (
-    <div className="row spread" data-testid="pos-customer">
+    <div className="row spread cust-card" data-testid="pos-customer">
       <div>
         <bdi className="strong">{customer.name}</bdi>
         <div className="small secondary num">{phone(customer.phone)}</div>
       </div>
-      <button className="btn sm ghost" data-testid="pos-change-customer" onClick={onChange}>{t('Change', 'تغيير')}</button>
+      <button className="btn sm secondary" data-testid="pos-change-customer" onClick={onChange}>{t('Change', 'تغيير')}</button>
     </div>
   );
 }
 
 function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number; allowPartial: boolean; onClose: () => void; onPay: (p: { method: string; amount: number; reference?: string }[]) => void; busy: boolean }) {
-  const [amounts, setAmounts] = useState<Record<string, string>>({ cash: '', card: '', bank_transfer: '', cheque: '' });
+  const [amounts, setAmounts] = useState<Record<string, string>>({ cash: '', card: '', bank_transfer: '' });
   const [ref, setRef] = useState('');
   const given = Object.values(amounts).reduce((a, v) => a + (Number(v) || 0), 0);
   const cash = Number(amounts.cash) || 0;
@@ -92,7 +92,7 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
         <>
           <button className="btn secondary" onClick={onClose}>{t('Back', 'رجوع')}</button>
           <button
-            className="btn"
+            className="btn pay"
             data-testid="pay-confirm"
             disabled={invalid || busy}
             onClick={() => onPay(Object.entries(amounts).filter(([, v]) => Number(v) > 0).map(([method, v]) => ({ method, amount: Number(v), reference: method !== 'cash' ? ref || undefined : undefined })))}
@@ -104,11 +104,11 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
     >
       <div className="sum-row total"><span>{t('Total due', 'الإجمالي المستحق')}</span><span data-testid="pay-total">{money(total)}</span></div>
       <div className="grid k2">
-        {(['cash', 'card', 'bank_transfer', 'cheque'] as const).map((m) => (
+        {(['cash', 'card', 'bank_transfer'] as const).map((m) => (
           <Field key={m} label={methodLabel(m)}>
             <div className="row" style={{ gap: 6 }}>
               <Input data-testid={`pay-${m}`} type="number" inputMode="decimal" min={0} value={amounts[m]} onChange={(e) => set(m, e.target.value)} autoFocus={m === 'cash'} />
-              <button className="btn sm secondary" onClick={() => setAmounts({ cash: '', card: '', bank_transfer: '', cheque: '', [m]: String(Math.max(0, Math.round((total - (given - (Number(amounts[m]) || 0))) * 100) / 100)) })}>{t('Rest', 'الباقي')}</button>
+              <button className="btn sm secondary" onClick={() => setAmounts({ cash: '', card: '', bank_transfer: '', [m]: String(Math.max(0, Math.round((total - (given - (Number(amounts[m]) || 0))) * 100) / 100)) })}>{t('Rest', 'الباقي')}</button>
             </div>
           </Field>
         ))}
@@ -116,13 +116,13 @@ function PayModal({ total, allowPartial, onClose, onPay, busy }: { total: number
       <div className="row wrap" style={{ gap: 6 }}>
         <span className="small muted">{t('Cash given:', 'النقد المستلم:')}</span>
         {quick.map((v) => (
-          <button key={v} className="chip" onClick={() => setAmounts({ cash: String(v), card: '', bank_transfer: '', cheque: '' })}>{money(v)}</button>
+          <button key={v} className="chip" onClick={() => setAmounts({ cash: String(v), card: '', bank_transfer: '' })}>{money(v)}</button>
         ))}
       </div>
-      {(Number(amounts.card) || Number(amounts.bank_transfer) || Number(amounts.cheque)) ? (
-        <Field label={t('Card / transfer / cheque reference (optional)', 'مرجع البطاقة / التحويل / الشيك (اختياري)')}><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
+      {(Number(amounts.card) || Number(amounts.bank_transfer)) ? (
+        <Field label={t('Card / transfer reference (optional)', 'مرجع البطاقة / التحويل (اختياري)')}><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
       ) : null}
-      {change > 0 ? <div className="note gold" data-testid="pay-change">{t('Change to give', 'الباقي للعميل')}: <b className="num">{money(change)}</b></div> : null}
+      {change > 0 ? <div className="note pay" data-testid="pay-change">{t('Change to give', 'الباقي للعميل')}: <b className="num">{money(change)}</b></div> : null}
       {left > 0 ? (
         allowPartial ? (
           <div className="note" data-testid="pay-balance-left">{nothing ? t(`Nothing is paid now. The whole ${money(left)} stays on the order as the balance.`, `لا يُدفع شيء الآن. يبقى المبلغ كاملًا ${money(left)} متبقيًا على الطلب.`) : t(`Balance left on the order: ${money(left)}. It is collected at pickup.`, `المتبقي على الطلب: ${money(left)}، يُستلم عند الاستلام.`)}</div>
@@ -147,20 +147,18 @@ function Done({ result, customer, phoneHint, hasThobes, onNew }: { result: SaleR
   const tel = customer?.phone ?? phoneHint;
   const text = biz.data ? fill(t(biz.data.whatsapp.receipt_en, biz.data.whatsapp.receipt_ar), { name: customer?.name ?? '', number: result.number, total: money2(result.total), balance: money2(result.balance), link: receiptUrl(result.receiptToken) }) : '';
   return (
-    <div className="card pad stack lg" data-testid="sale-done" style={{ maxWidth: 560, margin: '24px auto' }}>
+    <div className="card pad stack lg pay-card" data-testid="sale-done" style={{ maxWidth: 560, margin: '24px auto' }}>
       <div className="stack" style={{ gap: 4, alignItems: 'center' }}>
         <div className="overline">{t('Sale complete', 'تمت عملية البيع')}</div>
         <h1 data-testid="sale-number">#{result.number}</h1>
         <div className="secondary" data-testid="sale-paid">{t('Total', 'الإجمالي')} {money(result.total)} · {t('paid', 'المدفوع')} {money(result.paid)}</div>
       </div>
-      {result.change > 0 ? <div className="note gold" style={{ fontSize: 18, textAlign: 'center' }}>{t('Change', 'الباقي')}: <b className="num">{money(result.change)}</b></div> : null}
+      {result.change > 0 ? <div className="note pay" style={{ fontSize: 18, textAlign: 'center' }}>{t('Change', 'الباقي')}: <b className="num">{money(result.change)}</b></div> : null}
       {result.balance > 0 ? <div className="note">{t('Balance due at pickup', 'المتبقي عند الاستلام')}: <b className="num">{money(result.balance)}</b></div> : null}
       {result.pointsToEarn > 0 ? <div className="small muted" style={{ textAlign: 'center' }}>{t(`${result.pointsToEarn} points when the order is complete.`, `${result.pointsToEarn} نقطة عند اكتمال الطلب.`)}</div> : null}
       <div className="grid k2">
         <button className="btn secondary" data-testid="print-receipt" onClick={() => openPrint(`receipt/${result.orderId}`)}><Printer size={16} /> {t('Print receipt', 'طباعة الإيصال')}</button>
-        <button className="btn secondary" onClick={() => openPrint(`invoice/${result.orderId}`)}><Printer size={16} /> {t('A4 invoice', 'فاتورة A4')}</button>
         {hasThobes ? <button className="btn secondary" data-testid="print-thobe-sheet" onClick={() => openPrint(`order/${result.orderId}`)}><Ruler size={16} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button> : null}
-        {hasThobes ? <button className="btn secondary" onClick={() => openPrint(`ticket/${result.orderId}`)}><Ruler size={16} /> {t('Tailor ticket', 'ورقة الخياط')}</button> : null}
         {tel ? (
           <a className="btn secondary" data-testid="send-whatsapp" href={waLink(tel, text)} target="_blank" rel="noreferrer"><Send size={16} /> WhatsApp</a>
         ) : null}
@@ -547,7 +545,7 @@ export default function Pos() {
               <button className="btn secondary" data-testid="save-quotation" disabled={!lines.length || save.isPending} onClick={() => save.mutate('quotation')}>{t('Quotation', 'عرض سعر')}</button>
             </div>
             {mode !== 'draft' && mode !== 'quotation' ? (
-              <button className="btn big-btn" data-testid="pay" disabled={!q || !customer || Boolean(quoteError) || Boolean(q.stockError) || Boolean(reg.data && !reg.data.open && reg.data.required)} onClick={() => setPaying(true)}>
+              <button className="btn big-btn pay" data-testid="pay" disabled={!q || !customer || Boolean(quoteError) || Boolean(q.stockError) || Boolean(reg.data && !reg.data.open && reg.data.required)} onClick={() => setPaying(true)}>
                 {t('Pay', 'الدفع')} {q ? money(q.total) : ''}
               </button>
             ) : null}

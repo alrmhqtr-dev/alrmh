@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { Printer, X } from 'lucide-react';
 import { api, mediaUrl } from '../lib/api';
 import { L, t, useLang } from '../lib/i18n';
-import { MEASURE_KEYS, RELATION, date, dateTime, measureLabel, methodLabel, money2, num, phone } from '../lib/format';
+import { MEASURE_KEYS, RELATION, THOBE_FLOW, date, dateTime, measureLabel, methodLabel, money2, num, phone, stageLabel } from '../lib/format';
 import { code128Svg, qrSvg } from '../lib/barcode';
 import { receiptUrl } from '../lib/whatsapp';
 import { LABELS_KEY } from '../pages/Labels';
@@ -56,7 +56,7 @@ function Head({ biz, compact }: { biz: Biz; compact?: boolean }) {
   );
 }
 
-/** A line on the receipt and the invoice. A thobe is described by its cloth and the cloth length only. */
+/** A line on the receipt and the quotation. A thobe is described by its cloth and the cloth length only. */
 const itemName = (i: any) =>
   i.kind === 'thobe'
     ? `${L(i.snapshot.thobe?.fabric) || t('Thobe', 'ثوب')}${i.snapshot.thobe?.metres ? ` · ${num(Number(i.snapshot.thobe.metres))} ${t('m', 'م')}` : ''}`
@@ -120,7 +120,8 @@ function Receipt({ r, biz }: { r: any; biz: Biz }) {
   );
 }
 
-function Invoice({ r, biz, title, number, dateText, valid }: { r: any; biz: Biz; title: string; number: string; dateText: string; valid?: string | null }) {
+/** A4 quotation or draft. */
+function Quotation({ r, biz, title, number, dateText, valid }: { r: any; biz: Biz; title: string; number: string; dateText: string; valid?: string | null }) {
   const paper = biz.printing.invoice_paper === 'a5' ? 'pa5' : 'pa4';
   return (
     <div className={`print-page ${paper}`}>
@@ -195,54 +196,6 @@ function noteFor(th: any, kind: string, id: string): string {
   if (kind === 'cuff' && th?.cuff?.id === id) return n.cuff || '✓';
   if (kind === 'detail' && id === 'pocket' && th?.pocket) return n.pocket || '✓';
   return '';
-}
-
-/** Remarks the counter wrote against the collar, cuff and pocket. */
-function StyleNotesLine({ n, list }: { n?: Record<string, string> | null; list?: { name_en: string; name_ar: string; note: string }[] | null }) {
-  if (list?.length) return <>{list.map((x, i) => <div key={i}>{L(x)}: {x.note}</div>)}</>;
-  if (!n) return null;
-  const parts: [string, string | undefined][] = [[t('Collar', 'الياقة'), n.collar], [t('Cuff', 'الكبك'), n.cuff], [t('Pocket', 'الجيب'), n.pocket]];
-  return <>{parts.filter(([, v]) => v).map(([k, v]) => <div key={k}>{k}: {v}</div>)}</>;
-}
-
-/** The ticket that travels with the cloth: who, what, measurements, when. */
-function Ticket({ r, biz }: { r: any; biz: Biz }) {
-  const paper = biz.printing.ticket_paper === 'a4' ? 'pa4' : biz.printing.ticket_paper === 'a5' ? 'pa5' : 'p80';
-  const thobes = r.items.filter((i: any) => i.kind === 'thobe');
-  const members = [...new Map(thobes.map((i: any) => [i.snapshot.member?.id, i.snapshot.member])).values()] as any[];
-  return (
-    <div className={`print-page ${paper}`}>
-      <div className="c strong" style={{ fontSize: '1.4em' }}>{t('Tailor ticket', 'ورقة الخياط')} #{r.number}</div>
-      <div className="c">{L(biz.company)} · {L({ name_en: r.branch_en, name_ar: r.branch_ar })}</div>
-      <div className="c">{t('Ordered', 'تاريخ الطلب')} {date(r.created_at)} · <b>{t('Ready by', 'التسليم')} {date(r.expected_delivery)}</b></div>
-      {r.service_en ? <div className="c strong">{L({ name_en: r.service_en, name_ar: r.service_ar })}</div> : null}
-      <div className="c">{r.customer_name} · <bdi dir="ltr">{phone(r.phone)}</bdi></div>
-      <div className="c" dangerouslySetInnerHTML={{ __html: code128Svg(r.number, 50, 10) }} />
-      {members.map((m) => {
-        const meas = r.measurements.find((x: any) => x.member_id === m?.id);
-        return (
-          <div key={m?.id} style={{ marginTop: 8, breakInside: 'avoid' }}>
-            <div className="hr" />
-            <div className="strong" style={{ fontSize: '1.15em' }}>{m?.name} · {RELATION[m?.relation] ?? ''}</div>
-            {thobes.filter((i: any) => i.snapshot.member?.id === m?.id).map((i: any) => (
-              <div key={i.id}>
-                <b>{i.qty} ×</b> {i.snapshot.thobe?.collar ? `${L(i.snapshot.thobe.collar)} · ` : ''}{i.snapshot.thobe?.cuff ? `${t('cuff', 'كبك')} ${L(i.snapshot.thobe.cuff)} · ` : ''}{L(i.snapshot.thobe?.fabric)}{i.snapshot.thobe?.metres ? ` · ${i.snapshot.thobe.metres} ${t('m', 'م')}` : ''}{i.snapshot.thobe?.pocket ? ` · ${t('chest pocket', 'جيب صدر')}` : ''}
-                <StyleNotesLine n={i.snapshot.thobe?.style_notes} list={i.snapshot.thobe?.style_remarks} />
-                {i.snapshot.remarks ? <div>{t('Note', 'ملاحظة')}: {i.snapshot.remarks}</div> : null}
-              </div>
-            ))}
-            {meas ? (
-              <>
-                <MeasureTable m={meas} />
-                <div style={{ fontSize: '0.9em' }}>{t('Measured', 'المقاسات')} {date(meas.taken_at)} · {meas.tailor_name}{meas.remarks ? ` · ${meas.remarks}` : ''}</div>
-              </>
-            ) : <div className="strong">{t('No measurements yet', 'لا توجد مقاسات بعد')}</div>}
-          </div>
-        );
-      })}
-      {r.notes ? <div style={{ marginTop: 6 }}>{t('Notes', 'ملاحظات')}: {r.notes}</div> : null}
-    </div>
-  );
 }
 
 /** The thobe record on A4: each thobe drawn with its collar, cuff, pocket and the measurements marked, the styles with their remarks, and the measurements in full. No prices: that's the receipt and the invoice. */
@@ -335,6 +288,17 @@ function ThobeSheet({ r, biz, options, mode = 'order' }: { r: any; biz: Biz; opt
                 ))}
               </div>
             ) : null}
+            {/* The workshop stages, each with a box the tailor ticks as the thobe moves on. */}
+            {measure ? null : (
+              <div className="sheet-stages" data-testid={`sheet-stages-${k}`}>
+                <div className="sheet-notes-label">{t('Stages', 'المراحل')}</div>
+                <div className="sheet-stage-row">
+                  {THOBE_FLOW.map((st) => (
+                    <div key={st} className="sheet-stage" data-testid={`sheet-stage-${k}-${st}`}><span className="sheet-box" aria-hidden="true" />{stageLabel(st, true)}</div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         );
       })}
@@ -418,13 +382,13 @@ function PurchaseDoc({ p, biz }: { p: any; biz: Biz }) {
   );
 }
 
-/** Print views, opened in their own window: receipt, invoice, tailor ticket, quotation, labels and more. */
+/** Print views, opened in their own window: receipt, A4 thobe sheet, quotation, labels and more. */
 export default function Print() {
   useLang();
   const loc = useLocation();
   const [kind, id] = loc.pathname.replace(/^.*\/print\//, '').split('/');
   const biz = useQuery({ queryKey: ['business'], queryFn: () => api<Biz>('/business') });
-  const order = useQuery({ queryKey: ['receipt', id], queryFn: () => api<any>(`/orders/${id}/receipt`), enabled: ['receipt', 'invoice', 'ticket', 'order'].includes(kind) });
+  const order = useQuery({ queryKey: ['receipt', id], queryFn: () => api<any>(`/orders/${id}/receipt`), enabled: ['receipt', 'order'].includes(kind) });
   const draft = useQuery({ queryKey: ['draft', id], queryFn: () => api<any>(`/drafts/${id}`), enabled: kind === 'quotation' });
   const member = useQuery({ queryKey: ['member', id], queryFn: () => api<any>(`/members/${id}`), enabled: kind === 'measure' });
   const reg = useQuery({ queryKey: ['register-print', id], queryFn: () => api<any>(`/registers/${id}`), enabled: kind === 'register' });
@@ -437,15 +401,9 @@ export default function Print() {
     if (kind === 'receipt' && order.data) {
       ready = true;
       body = Array.from({ length: b.printing.receipt_copies || 1 }, (_, i) => <div key={i} style={{ breakAfter: 'page' }}><Receipt r={order.data} biz={b} /></div>);
-    } else if (kind === 'invoice' && order.data) {
-      ready = true;
-      body = <Invoice r={order.data} biz={b} title={t('Invoice', 'فاتورة')} number={order.data.number} dateText={dateTime(order.data.created_at)} />;
     } else if (kind === 'order' && order.data && !styles.isLoading) {
       ready = true;
       body = <ThobeSheet r={order.data} biz={b} options={styles.data} />;
-    } else if (kind === 'ticket' && order.data) {
-      ready = true;
-      body = Array.from({ length: b.printing.ticket_copies || 1 }, (_, i) => <div key={i} style={{ breakAfter: 'page' }}><Ticket r={order.data} biz={b} /></div>);
     } else if (kind === 'quotation' && draft.data?.priced) {
       ready = true;
       const p = draft.data.priced;
@@ -466,7 +424,7 @@ export default function Print() {
         balance: 0,
         notes: draft.data.notes,
       };
-      body = <Invoice r={r} biz={b} title={draft.data.kind === 'quotation' ? t('Quotation', 'عرض سعر') : t('Draft', 'مسودة')} number={draft.data.number} dateText={date(draft.data.created_at)} valid={draft.data.valid_until} />;
+      body = <Quotation r={r} biz={b} title={draft.data.kind === 'quotation' ? t('Quotation', 'عرض سعر') : t('Draft', 'مسودة')} number={draft.data.number} dateText={date(draft.data.created_at)} valid={draft.data.valid_until} />;
     } else if (kind === 'measure' && member.data && !styles.isLoading) {
       // A person's measurements on A4, laid out like the thobe sheet: drawn and marked, in full, with their last thobe's styles.
       ready = true;
@@ -525,9 +483,7 @@ export default function Print() {
   const no = o?.number ? ` ${o.number}` : '';
   const title =
     kind === 'receipt' ? `${t('Receipt', 'إيصال')}${no}${who}`
-    : kind === 'invoice' ? `${t('Invoice', 'فاتورة')}${no}${who}`
     : kind === 'order' ? `${t('Thobe sheet', 'ورقة الثوب')}${no}${who}`
-    : kind === 'ticket' ? `${t('Tailor ticket', 'ورقة الخياط')}${no}${who}`
     : kind === 'cart-receipt' ? `${t('Bill', 'فاتورة')}${who} ${o ? date(o.created_at) : ''}`.trim()
     : kind === 'cart-thobe' ? `${t('Thobe sheet', 'ورقة الثوب')}${who} ${o ? date(o.created_at) : ''}`.trim()
     : kind === 'quotation' && draft.data ? `${draft.data.kind === 'quotation' ? t('Quotation', 'عرض سعر') : t('Draft', 'مسودة')} ${draft.data.number}`

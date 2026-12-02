@@ -139,7 +139,7 @@ export default function Orders() {
                 <td className="right" onClick={(e) => e.stopPropagation()}>
                   {next && can('workshop') ? (
                     <button
-                      className="btn sm secondary nowrap"
+                      className="btn sm secondary nowrap stage-next"
                       data-testid={`advance-${o.number}`}
                       disabled={move.isPending}
                       aria-label={`${t('Move to', 'نقل إلى')} ${stageLabel(next, thobes)}`}
@@ -218,7 +218,7 @@ export default function Orders() {
               <div className="stack">
                 <div className="chips">
                   {['', ...OPEN_STAGES].map((s) => (
-                    <button key={s || 'all'} className={`chip ${stage === s ? 'on' : ''}`} data-testid={`stage-filter-${s || 'all'}`} onClick={() => setParams(s ? { stage: s } : {})}>
+                    <button key={s || 'all'} className={`chip stage ${stage === s ? 'on' : ''}`} data-testid={`stage-filter-${s || 'all'}`} onClick={() => setParams(s ? { stage: s } : {})}>
                       {s ? pillLabel(s, true) : t('All open', 'كل المفتوحة')} <span className="num muted">{orders.data.filter((o) => (s ? o.stage === s : o.stage !== 'delivered' && o.stage !== 'cancelled')).length}</span>
                     </button>
                   ))}
@@ -247,7 +247,7 @@ export default function Orders() {
         <div className="stack">
           <div className="chips">
             {['', ...STAGES, 'cancelled'].map((s) => (
-              <button key={s || 'all'} className={`chip ${stage === s ? 'on' : ''}`} onClick={() => setParams(s ? { stage: s } : {})}>
+              <button key={s || 'all'} className={`chip stage ${stage === s ? 'on' : ''}`} onClick={() => setParams(s ? { stage: s } : {})}>
                 {s ? STAGE_LABEL[s] : t('All', 'الكل')}
               </button>
             ))}

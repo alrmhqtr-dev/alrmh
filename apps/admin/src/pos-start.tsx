@@ -39,12 +39,12 @@ export function CustomerStart({ onPick }: { onPick: (c: Cust) => void }) {
     return (
       <div className="stack lg pos-start" data-testid="pos-start">
         <div className="choice-cards">
-          <button className="choice-card" data-testid="start-new" onClick={() => setMode('new')}>
+          <button className="choice-card cust" data-testid="start-new" onClick={() => setMode('new')}>
             <UserPlus size={34} strokeWidth={1.6} />
             <span className="strong">{t('New customer', 'عميل جديد')}</span>
             <span className="small secondary">{t('Mobile and name', 'الجوال والاسم')}</span>
           </button>
-          <button className="choice-card" data-testid="start-existing" onClick={() => setMode('existing')}>
+          <button className="choice-card cust" data-testid="start-existing" onClick={() => setMode('existing')}>
             <Search size={34} strokeWidth={1.6} />
             <span className="strong">{t('Existing customer', 'عميل حالي')}</span>
             <span className="small secondary">{t('Find by mobile or name', 'ابحث بالجوال أو الاسم')}</span>
@@ -54,7 +54,7 @@ export function CustomerStart({ onPick }: { onPick: (c: Cust) => void }) {
     );
 
   return (
-    <div className="card pad stack pos-start-form" data-testid={mode === 'new' ? 'start-new-form' : 'start-find'}>
+    <div className="card pad stack pos-start-form cust-card" data-testid={mode === 'new' ? 'start-new-form' : 'start-find'}>
       <div className="row spread">
         <h2>{mode === 'new' ? t('New customer', 'عميل جديد') : t('Existing customer', 'عميل حالي')}</h2>
         <button className="btn sm ghost" onClick={() => setMode('choose')}><ArrowLeft size={14} className="flip-rtl" /> {t('Back', 'رجوع')}</button>
@@ -71,7 +71,7 @@ export function CustomerStart({ onPick }: { onPick: (c: Cust) => void }) {
             </div>
           ) : null}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn" data-testid="start-continue" disabled={busy || Boolean(taken) || !v.name.trim() || v.phone.replace(/\D/g, '').length < 8} onClick={create}>{t('Continue', 'متابعة')}</button>
+            <button className="btn gold" data-testid="start-continue" disabled={busy || Boolean(taken) || !v.name.trim() || v.phone.replace(/\D/g, '').length < 8} onClick={create}>{t('Continue', 'متابعة')}</button>
           </div>
         </>
       ) : (
