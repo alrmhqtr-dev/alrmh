@@ -283,6 +283,21 @@ check("settings: paper sizes are checked", s == 400, r)
 s, r, _ = call("PATCH", "/admin/business", {"company": {"name_en": "AlRmh Tailoring", "tax_number": "123"}}, owner)
 check("settings: company details saved", s == 200 and r["company"]["name_en"] == "AlRmh Tailoring" and r["company"]["name_ar"] == "الرمح", r.get("company"))
 
+# ---- reports: Items sold discounts, Daily sales day in detail ----------------------------------------
+today = sql("select ((now() at time zone 'Asia/Qatar')::date)::text")
+prods = call("GET", f"/admin/reports/products?from={today}&to={today}", token=owner)[1]
+W = "o.stage not in ('pending_payment','payment_failed','cancelled') and (o.created_at at time zone 'Asia/Qatar')::date = (now() at time zone 'Asia/Qatar')::date"
+item_disc = float(sql(f"select coalesce(sum(i.discount * (i.qty - i.returned_qty)::numeric / nullif(i.qty,0)),0) + coalesce(sum(case when o.discount > 0 then o.discount * i.line_total / nullif((select sum(x.line_total) from order_items x where x.order_id = o.id),0) * (i.qty - i.returned_qty)::numeric / nullif(i.qty,0) else 0 end),0) from order_items i join orders o on o.id = i.order_id where {W}"))
+check("reports: Items sold has a Total discounts column that adds up", any(c["key"] == "discount" for c in prods["columns"]) and abs(prods["totals"]["discount"] - item_disc) < 0.05 and item_disc > 0, (prods["totals"].get("discount"), item_disc))
+daily = call("GET", f"/admin/reports/sales-daily?from={today}&to={today}", token=owner)[1]["rows"][0]
+day = call("GET", f"/admin/reports/sales-daily/{today}", token=owner)[1]
+check("reports: a day in detail matches its Daily sales row", day["totals"]["count"] == daily["count"] and abs(day["totals"]["net"] - daily["net"]) < 0.01
+      and abs(day["totals"]["received"] - daily["received"]) < 0.01 and abs(day["totals"]["discount"] - daily["discount"]) < 0.01 and len(day["sales"]) == daily["count"], (day["totals"], daily))
+s, _, _ = call("GET", f"/admin/reports/sales-daily/{today}", token=cashier)
+check("reports: a day in detail needs the reports permission", s == 403, s)
+s, _, _ = call("GET", "/admin/reports/sales-daily/not-a-day", token=owner)
+check("reports: a day that isn't a date is not found", s == 404, s)
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed:")

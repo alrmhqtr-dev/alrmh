@@ -498,3 +498,6 @@ tfoot tr.total-row td.num { white-space: nowrap; }
 
 /* Amber: something to act on (a balance still due, a refund owed). */
 .note.amber { background: #fff4de; color: #7a4a00; border: 1px solid #f2c26b; }
+
+/* Daily sales, one day in detail: a wider window. */
+.modal.wide:has(.day-detail) { width: min(1040px, 100%); }

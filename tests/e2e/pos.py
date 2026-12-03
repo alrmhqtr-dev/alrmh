@@ -748,6 +748,26 @@ def sales_report(browser, lang):
     check(f"{tag} the channel filter narrows the figures", int(digits(page.locator('[data-testid="sales-products"]').inner_text())) == app_prods, app_prods)
     check(f"{tag} the cloth, products and discounts tables are there",
           all(page.locator(f'[data-testid="{x}"]').count() == 1 for x in ("sales-cloth", "sales-products-table", "sales-discounts", "sales-channels")))
+
+    # Reports → Daily sales: a day opens in a window with its sales, payments, returns and expenses.
+    today = sql("select ((now() at time zone 'Asia/Qatar')::date)::text")
+    page.goto(ADMIN + "/reports?r=sales-daily"); page.wait_for_selector(f'[data-testid="day-{today}"]', timeout=20000)
+    page.click(f'[data-testid="day-{today}"]'); page.wait_for_selector('[data-testid="day-sales"]', timeout=15000); page.wait_for_timeout(600)
+    TD = "o.stage not in ('pending_payment','payment_failed','cancelled') and (o.created_at at time zone 'Asia/Qatar')::date = (now() at time zone 'Asia/Qatar')::date"
+    n_sales = int(sql(f"select count(*) from orders o where {TD}"))
+    n_pay = int(sql("select count(*) from payments p where p.status = 'paid' and (p.completed_at at time zone 'Asia/Qatar')::date = (now() at time zone 'Asia/Qatar')::date"))
+    page.screenshot(path=f"{SHOTS}/report-day-{lang}.png", full_page=True)
+    check(f"{tag} Daily sales: a day opens in detail, with every sale and every payment taken that day",
+          page.locator('[data-testid="day-sales"] tbody tr').count() == n_sales and n_sales > 0
+          and page.locator('[data-testid="day-payments"] tbody tr').count() == n_pay and page.locator('[data-testid="day-methods"]').count() == 1,
+          f"{page.locator('[data-testid=day-sales] tbody tr').count()} {n_sales} {page.locator('[data-testid=day-payments] tbody tr').count()} {n_pay}")
+    first = page.locator('[data-testid^="day-sale-"]').first.get_attribute("data-testid").replace("day-sale-", "")
+    page.locator('[data-testid^="day-sale-"]').first.click(); page.wait_for_timeout(1200)
+    check(f"{tag} Daily sales: a sale in the day's window opens its order", "/orders/" in page.url and page.locator('[data-testid="day-detail"]').count() == 0, page.url)
+    # Items sold: a Total discounts column, with a total that matches the discounts given.
+    page.goto(ADMIN + "/reports?r=products"); page.wait_for_selector('[data-testid="report-table"]', timeout=20000); page.wait_for_timeout(600)
+    heads = page.locator('[data-testid="report-table"] thead th').all_inner_texts()
+    check(f"{tag} Items sold has a Total discounts column", any(h.strip().lower() in ("total discounts", "إجمالي الخصومات") for h in heads), heads)
     ctx.close()
 
 

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Printer } from 'lucide-react';
 import { api, downloadCsv, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
-import { channelLabel, date, dateTime, money, num } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Loading, PageHead, lastDays, useToast, type Range } from '../ui';
+import { channelLabel, date, dateTime, methodLabel, money, num, phone, time } from '../lib/format';
+import { BranchSelect, DateRange, Empty, Loading, Modal, PageHead, StageBadge, Stat, lastDays, useToast, type Range } from '../ui';
 
 type Col = { key: string; en: string; ar: string; type?: string };
 type Report = { columns: Col[]; rows: any[]; totals?: Record<string, number>; range: Range };
@@ -50,11 +50,143 @@ function value(row: any, c: Col) {
   }
 }
 
+type DayDetail = {
+  day: string;
+  sales: { id: string; number: string; created_at: string; channel: string; stage: string; customer_name: string | null; phone: string | null; staff_name: string | null; total: number; discount: number; paid: number; balance: number; thobe_count: number }[];
+  payments: { id: string; method: string; amount: number; completed_at: string; order_id: string | null; number: string | null; customer_name: string | null; earlier_sale: boolean; staff_name: string | null }[];
+  byMethod: { method: string; count: number; amount: number }[];
+  returns: { id: string; number: string; amount: number; method: string; created_at: string; order_id: string; order_number: string; staff_name: string | null }[];
+  expenses: { id: string; number: string; amount: number; method: string; note: string | null; category_en: string | null; category_ar: string | null; staff_name: string | null }[];
+  totals: { count: number; net: number; discount: number; balance: number; received: number; returns: number; expenses: number };
+};
+
+/** One day of the Daily sales report: its sales, the payments taken, returns and expenses. */
+function DayDetailModal({ day, branch, onClose }: { day: string; branch: string; onClose: () => void }) {
+  const nav = useNavigate();
+  const d = useQuery({ queryKey: ['report-day', day, branch], queryFn: () => api<DayDetail>(`/reports/sales-daily/${day}${branch ? `?branch=${branch}` : ''}`) });
+  const open = (id: string) => { onClose(); nav(`/orders/${id}`); };
+  const x = d.data;
+  return (
+    <Modal title={`${t('Daily sales', 'المبيعات اليومية')} · ${date(day)}`} onClose={onClose} wide>
+      {!x ? <Loading /> : (
+        <div className="stack lg day-detail" data-testid="day-detail">
+          <div className="grid k3">
+            <Stat label={t('Net sales', 'صافي المبيعات')} value={money(x.totals.net)} sub={t(`${x.totals.count} sales · discounts ${money(x.totals.discount)}`, `${x.totals.count} فاتورة · خصومات ${money(x.totals.discount)}`)} />
+            <Stat label={t('Payments received', 'المقبوضات')} value={money(x.totals.received)} sub={x.totals.balance ? t(`Still owed on these sales: ${money(x.totals.balance)}`, `المتبقي على هذه المبيعات: ${money(x.totals.balance)}`) : t('Nothing owed on these sales', 'لا مبالغ متبقية على هذه المبيعات')} />
+            <Stat label={t('Returns · expenses', 'المرتجعات · المصاريف')} value={`${money(x.totals.returns)} · ${money(x.totals.expenses)}`} />
+          </div>
+
+          <div className="stack" style={{ gap: 6 }}>
+            <h3>{t('Sales', 'المبيعات')}</h3>
+            {x.sales.length ? (
+              <div className="card table-wrap">
+                <table data-testid="day-sales">
+                  <thead><tr><th>#</th><th>{t('Time', 'الوقت')}</th><th>{t('Customer', 'العميل')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th className="right">{t('Paid', 'المدفوع')}</th><th className="right">{t('Due', 'المتبقي')}</th></tr></thead>
+                  <tbody>
+                    {x.sales.map((o) => (
+                      <tr key={o.id} className="click" onClick={() => open(o.id)} data-testid={`day-sale-${o.number}`}>
+                        <td className="strong">#{o.number}<div className="small muted">{channelLabel(o.channel)}</div></td>
+                        <td className="small">{time(o.created_at)}</td>
+                        <td>{o.customer_name ?? <span className="muted">{t('Walk-in', 'زبون عابر')}</span>}<div className="small muted num">{o.phone ? phone(o.phone) : ''}</div></td>
+                        <td><StageBadge stage={o.stage} thobes={o.thobe_count > 0} channel={o.channel} /></td>
+                        <td className="right num">{o.discount ? money(o.discount) : '—'}</td>
+                        <td className="right num">{money(o.total)}</td>
+                        <td className="right num">{money(o.paid)}</td>
+                        <td className={`right num ${o.balance ? 'strong' : 'muted'}`}>{o.balance ? money(o.balance) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="total-row"><td colSpan={4}>{t('Total', 'الإجمالي')}</td><td className="right num">{money(x.totals.discount)}</td><td className="right num">{money(x.totals.net)}</td><td className="right num">{money(x.sales.reduce((a, o) => a + o.paid, 0))}</td><td className="right num">{x.totals.balance ? money(x.totals.balance) : '—'}</td></tr>
+                  </tfoot>
+                </table>
+              </div>
+            ) : <Empty>{t('No sales on this day.', 'لا مبيعات في هذا اليوم.')}</Empty>}
+          </div>
+
+          <div className="stack" style={{ gap: 6 }}>
+            <h3>{t('Payments received', 'المقبوضات')}</h3>
+            {x.payments.length ? (
+              <>
+                <div className="row wrap" style={{ gap: 6 }} data-testid="day-methods">
+                  {x.byMethod.map((m) => <span key={m.method} className="badge outline">{methodLabel(m.method)} · {m.count} · <b className="num">{money(m.amount)}</b></span>)}
+                </div>
+                <div className="card table-wrap">
+                  <table data-testid="day-payments">
+                    <thead><tr><th>{t('Time', 'الوقت')}</th><th>#</th><th>{t('Customer', 'العميل')}</th><th>{t('Method', 'الطريقة')}</th><th>{t('By', 'بواسطة')}</th><th className="right">{t('Amount', 'المبلغ')}</th></tr></thead>
+                    <tbody>
+                      {x.payments.map((p) => (
+                        <tr key={p.id} className={p.order_id ? 'click' : undefined} onClick={p.order_id ? () => open(p.order_id!) : undefined}>
+                          <td className="small">{time(p.completed_at)}</td>
+                          <td className="strong">{p.number ? `#${p.number}` : '—'}{p.earlier_sale ? <div className="small muted">{t('balance on an earlier sale', 'متبقٍ من بيع سابق')}</div> : null}</td>
+                          <td>{p.customer_name ?? '—'}</td>
+                          <td className="small">{methodLabel(p.method)}</td>
+                          <td className="small">{p.staff_name ?? '—'}</td>
+                          <td className="right num">{money(p.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : <Empty>{t('No payments on this day.', 'لا مقبوضات في هذا اليوم.')}</Empty>}
+          </div>
+
+          {x.returns.length ? (
+            <div className="stack" style={{ gap: 6 }}>
+              <h3>{t('Returns', 'المرتجعات')}</h3>
+              <div className="card table-wrap">
+                <table data-testid="day-returns">
+                  <thead><tr><th>{t('Return', 'المرتجع')}</th><th>{t('Sale', 'الفاتورة')}</th><th>{t('Refunded by', 'طريقة الرد')}</th><th>{t('By', 'بواسطة')}</th><th className="right">{t('Amount', 'المبلغ')}</th></tr></thead>
+                  <tbody>
+                    {x.returns.map((r) => (
+                      <tr key={r.id} className="click" onClick={() => open(r.order_id)}>
+                        <td className="strong">{r.number}<div className="small muted">{time(r.created_at)}</div></td>
+                        <td>#{r.order_number}</td>
+                        <td className="small">{methodLabel(r.method)}</td>
+                        <td className="small">{r.staff_name ?? '—'}</td>
+                        <td className="right num">{money(r.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {x.expenses.length ? (
+            <div className="stack" style={{ gap: 6 }}>
+              <h3>{t('Expenses', 'المصاريف')}</h3>
+              <div className="card table-wrap">
+                <table data-testid="day-expenses">
+                  <thead><tr><th>#</th><th>{t('Category', 'الفئة')}</th><th>{t('Note', 'ملاحظة')}</th><th>{t('Method', 'الطريقة')}</th><th className="right">{t('Amount', 'المبلغ')}</th></tr></thead>
+                  <tbody>
+                    {x.expenses.map((e) => (
+                      <tr key={e.id}>
+                        <td className="strong">{e.number}</td>
+                        <td>{L({ name_en: e.category_en, name_ar: e.category_ar }) || '—'}</td>
+                        <td className="small">{e.note ?? '—'}</td>
+                        <td className="small">{methodLabel(e.method)}</td>
+                        <td className="right num">{money(e.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export default function Reports() {
   const [params, setParams] = useSearchParams();
   const name = params.get('r') ?? 'profit-loss';
   const [range, setRange] = useState<Range>(lastDays(30));
   const [branch, setBranch] = useState('');
+  const [day, setDay] = useState<string | null>(null);
   const toast = useToast();
   const qs = `from=${range.from}&to=${range.to}${branch ? `&branch=${branch}` : ''}`;
   const r = useQuery({ queryKey: ['report', name, qs], queryFn: () => api<Report>(`/reports/${name}?${qs}`) });
@@ -87,7 +219,13 @@ export default function Reports() {
             <thead><tr>{r.data.columns.map((c) => <th key={c.key} className={numeric(c) ? 'right' : ''}>{t(c.en, c.ar)}</th>)}</tr></thead>
             <tbody>
               {r.data.rows.map((row, i) => (
-                <tr key={i} className={['net', 'gross_profit', 'net_profit'].includes(row.key) ? 'totals-row' : ''}>
+                <tr
+                  key={i}
+                  className={`${['net', 'gross_profit', 'net_profit'].includes(row.key) ? 'totals-row' : ''} ${name === 'sales-daily' ? 'click' : ''}`}
+                  data-testid={name === 'sales-daily' ? `day-${row.day}` : undefined}
+                  onClick={name === 'sales-daily' ? () => setDay(String(row.day).slice(0, 10)) : undefined}
+                  title={name === 'sales-daily' ? t('See the day in detail', 'عرض تفاصيل اليوم') : undefined}
+                >
                   {r.data!.columns.map((c, k) => (
                     <td key={c.key} className={`${numeric(c) || (c.key === 'value') ? 'right num' : ''} ${k === 0 ? 'strong' : ''} ${typeof row[c.key] === 'number' && row[c.key] < 0 && (c.type === 'money' || c.key === 'value') ? 'tone-error' : ''}`}>{value(row, c)}</td>
                   ))}
@@ -104,6 +242,8 @@ export default function Reports() {
           <Empty>{t('Nothing in this period.', 'لا بيانات في هذه الفترة.')}</Empty>
         )}
       </div>
+      {name === 'sales-daily' && r.data?.rows.length ? <div className="small muted no-print">{t('Click a day to see its sales, payments, returns and expenses.', 'اضغط على يوم لعرض مبيعاته ومقبوضاته ومرتجعاته ومصاريفه.')}</div> : null}
+      {day ? <DayDetailModal day={day} branch={branch} onClose={() => setDay(null)} /> : null}
     </div>
   );
 }

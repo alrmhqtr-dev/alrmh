@@ -5,7 +5,7 @@ import { round2 } from '../lib.js';
 import { toCsv } from '../csv.js';
 import { registerTotals } from '../pos.js';
 import { AnyStaff, CurrentStaff, ReportsGuard, audit, type StaffUser } from '../staff.js';
-import { BALANCE_SQL } from '../pos.js';
+import { BALANCE_SQL, PAID_SQL } from '../pos.js';
 import { range, uuidOrNull } from './pos.controller.js';
 
 type Col = { key: string; en: string; ar: string; type?: 'text' | 'money' | 'int' | 'num' | 'date' | 'datetime' | 'percent' };
@@ -137,24 +137,29 @@ async function build(name: string, from: string, to: string, branch: string | nu
                 case i.kind when 'thobe' then coalesce(i.snapshot->'thobe'->'fabric'->>'name_ar', 'ثوب') when 'product' then coalesce(i.snapshot->'product'->>'name_ar', '—') else 'مبيعات مستوردة' end as name_ar,
                 i.kind, coalesce(i.snapshot->'product'->>'sku', '') as sku,
                 sum(i.qty - i.returned_qty)::int as qty, coalesce(sum(i.line_total * (i.qty - i.returned_qty)::numeric / nullif(i.qty,0)),0)::float as revenue,
-                coalesce(sum(i.unit_cost * (i.qty - i.returned_qty)),0)::float as cost
+                coalesce(sum(i.unit_cost * (i.qty - i.returned_qty)),0)::float as cost,
+                -- Discounts on the item, plus its share of a discount on the whole sale (coupons), for what was kept.
+                coalesce(sum((i.discount + case when o.discount > 0 then o.discount * i.line_total
+                                  / nullif((select sum(x.line_total) from order_items x where x.order_id = o.id), 0) else 0 end)
+                             * (i.qty - i.returned_qty)::numeric / nullif(i.qty, 0)), 0)::float as discount
            from order_items i join orders o on o.id = i.order_id where ${SALES}
           group by 1,2,3,4 order by revenue desc limit 500`,
         p,
       );
-      const out = rows.map((r) => ({ ...r, profit: round2(r.revenue - r.cost), margin: r.revenue > 0 ? round2(((r.revenue - r.cost) / r.revenue) * 100) : 0 }));
+      const out = rows.map((r) => ({ ...r, discount: round2(r.discount), profit: round2(r.revenue - r.cost), margin: r.revenue > 0 ? round2(((r.revenue - r.cost) / r.revenue) * 100) : 0 }));
       return {
         columns: [
           { key: 'name', en: 'Item', ar: 'الصنف' },
           { key: 'sku', en: 'SKU', ar: 'الرمز' },
           { key: 'qty', en: 'Sold', ar: 'الكمية المباعة', type: 'int' },
+          { key: 'discount', en: 'Total discounts', ar: 'إجمالي الخصومات', type: 'money' },
           { key: 'revenue', en: 'Revenue', ar: 'الإيراد', type: 'money' },
           { key: 'cost', en: 'Cost', ar: 'التكلفة', type: 'money' },
           { key: 'profit', en: 'Profit', ar: 'الربح', type: 'money' },
           { key: 'margin', en: 'Margin', ar: 'الهامش', type: 'percent' },
         ],
         rows: out,
-        totals: totalsFor(out, ['qty', 'revenue', 'cost', 'profit']),
+        totals: totalsFor(out, ['qty', 'discount', 'revenue', 'cost', 'profit']),
       };
     }
     case 'stock': {
@@ -547,6 +552,74 @@ export class ReportsController {
       cloth,
       discounts,
       channels,
+    };
+  }
+
+  /** One day of the Daily sales report in detail: the sales, the payments taken, returns and expenses. */
+  @Get('reports/sales-daily/:day')
+  @UseGuards(ReportsGuard)
+  async salesDay(@Param('day') day: string, @Query('branch') branch: string | undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? '') || Number.isNaN(Date.parse(day))) throw new NotFoundException({ code: 'not_found' });
+    const b = uuidOrNull(branch);
+    const p = [day, day, b];
+    const [sales, payments, returns, expenses] = await Promise.all([
+      db.many(
+        `select o.id, o.number, o.created_at, o.channel, o.stage, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
+                br.name_en as branch_en, br.name_ar as branch_ar, u.name as staff_name, o.total::float as total,
+                (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount,
+                ${PAID_SQL}::float as paid, ${BALANCE_SQL}::float as balance,
+                (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count
+           from orders o left join customers c on c.id = o.customer_id left join branches br on br.id = o.branch_id left join staff_users u on u.id = o.placed_by_staff_id
+          where ${SALES} order by o.created_at`,
+        p,
+      ),
+      db.many(
+        `select p.id, p.provider as method, p.amount::float as amount, p.completed_at, o.id as order_id, o.number, coalesce(c.name, o.walk_in_name) as customer_name,
+                (o.created_at at time zone 'Asia/Qatar')::date < $1::date as earlier_sale, u.name as staff_name
+           from payments p left join orders o on o.id = p.order_id left join customers c on c.id = o.customer_id
+           left join appointments a on a.id = p.appointment_id left join staff_users u on u.id = p.staff_id
+          where p.status = 'paid' and ${qDate('p.completed_at')} = $1::date and ($2::uuid is null or coalesce(o.branch_id, a.branch_id) = $2)
+          order by p.completed_at`,
+        [day, b],
+      ),
+      db.many(
+        `select r.id, r.number, r.amount::float as amount, r.method, r.created_at, o.id as order_id, o.number as order_number, u.name as staff_name
+           from sales_returns r join orders o on o.id = r.order_id left join staff_users u on u.id = r.staff_id
+          where ${qDate('r.created_at')} = $1::date and ($2::uuid is null or r.branch_id = $2) order by r.created_at`,
+        [day, b],
+      ),
+      db.many(
+        `select e.id, e.number, e.amount::float as amount, e.method, e.note, ec.name_en as category_en, ec.name_ar as category_ar, u.name as staff_name
+           from expenses e left join expense_categories ec on ec.id = e.category_id left join staff_users u on u.id = e.staff_id
+          where e.spent_on = $1::date and ($2::uuid is null or e.branch_id = $2) order by e.created_at`,
+        [day, b],
+      ),
+    ]);
+    const byMethod = Object.values(
+      payments.reduce((a: Record<string, { method: string; count: number; amount: number }>, x) => {
+        const m = x.method === 'card_machine' ? 'card' : x.method;
+        a[m] ??= { method: m, count: 0, amount: 0 };
+        a[m].count += 1;
+        a[m].amount = round2(a[m].amount + x.amount);
+        return a;
+      }, {}),
+    );
+    return {
+      day,
+      sales,
+      payments,
+      byMethod,
+      returns,
+      expenses,
+      totals: {
+        count: sales.length,
+        net: sum(sales, 'total'),
+        discount: sum(sales, 'discount'),
+        balance: sum(sales, 'balance'),
+        received: sum(payments, 'amount'),
+        returns: sum(returns, 'amount'),
+        expenses: sum(expenses, 'amount'),
+      },
     };
   }
 
