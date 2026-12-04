@@ -287,8 +287,6 @@ export default function OrderDetail() {
             ].map(([a, b]) => (
               <div key={a} className="row spread small"><span className="secondary">{a}</span><span className="num">{b}</span></div>
             ))}
-            <div className="divider" />
-            <div className="row spread"><span className="strong">{t('Total', 'الإجمالي')}</span><span className="strong num">{money(o.total)}</span></div>
             {o.payments.map((p) => (
               <div key={p.id} className="row spread small" data-testid="payment-row">
                 <span className="secondary">{methodLabel(p.provider)} · {dateTime(p.completed_at)}{p.staff_name ? ` · ${p.staff_name}` : ''}{p.provider_ref && !p.provider_ref.startsWith('CARD-') ? ` · ${p.provider_ref}` : ''}</span>
@@ -301,6 +299,13 @@ export default function OrderDetail() {
                 <span className="num">− {money(r.amount)}</span>
               </div>
             ))}
+            {/* Where it stands: the total, what's been paid (net of refunds) and the balance. */}
+            <div className="divider" />
+            <div className="stack pay-summary" style={{ gap: 4 }} data-testid="payment-summary">
+              <div className="row spread strong"><span>{t('Total', 'الإجمالي')}</span><span className="num" data-testid="sum-total">{money(o.total - (o.returned ?? 0))}</span></div>
+              <div className="row spread"><span>{t('Paid', 'المدفوع')}</span><span className="num" data-testid="sum-paid">{money(o.paid - o.refunded)}</span></div>
+              <div className={`row spread strong ${o.balance > 0 ? 'tone-error' : ''}`}><span>{t('Balance', 'المتبقي')}</span><span className="num" data-testid="sum-balance">{money(o.balance)}</span></div>
+            </div>
             <div className="small muted" data-testid="payment-method">
               {o.channel === 'pos' && !o.payment_provider ? (o.total > 0 ? t('Nothing paid yet', 'لم يُدفع شيء بعد') : t('Nothing to pay', 'لا يوجد مبلغ مستحق')) : o.payment_provider === 'card_machine' ? `${t('Card machine in store', 'جهاز البطاقة في المحل')}${o.placed_by ? ` · ${t('placed by', 'بواسطة')} ${o.placed_by}` : ''}` : o.payment_provider && o.payment_provider !== 'sadad' ? methodLabel(o.payment_provider) : `SADAD · ${o.payment_status ?? '—'}${o.payment_ref ? ` · ${o.payment_ref}` : ''}`}
             </div>

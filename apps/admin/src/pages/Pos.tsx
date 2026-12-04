@@ -83,7 +83,6 @@ function PayModal({ total, allowPartial, onClose, onPay, onPrint, busy }: { tota
   const invalid = over > cash + 0.001 || (left > 0 && !allowPartial);
   const nothing = given <= 0 && total > 0;
   const set = (m: string, v: string) => setAmounts((a) => ({ ...a, [m]: v }));
-  const quick = [total, Math.ceil(total / 50) * 50, Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i);
   return (
     <Modal
       title={t('Payment', 'الدفع')}
@@ -116,12 +115,6 @@ function PayModal({ total, allowPartial, onClose, onPay, onPrint, busy }: { tota
               <button className="btn sm secondary" onClick={() => setAmounts({ cash: '', card: '', bank_transfer: '', [m]: String(Math.max(0, Math.round((total - (given - (Number(amounts[m]) || 0))) * 100) / 100)) })}>{t('Rest', 'الباقي')}</button>
             </div>
           </Field>
-        ))}
-      </div>
-      <div className="row wrap" style={{ gap: 6 }}>
-        <span className="small muted">{t('Cash given:', 'النقد المستلم:')}</span>
-        {quick.map((v) => (
-          <button key={v} className="chip" onClick={() => setAmounts({ cash: String(v), card: '', bank_transfer: '' })}>{money(v)}</button>
         ))}
       </div>
       {(Number(amounts.card) || Number(amounts.bank_transfer)) ? (

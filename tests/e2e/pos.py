@@ -124,6 +124,7 @@ def counter(browser, lang, email, password):
         page.wait_for_function("document.querySelector('[data-testid=cart-total]')?.textContent?.includes('120')", timeout=15000)
     pay_bg = page.locator('[data-testid="pay"]').first.evaluate("e => getComputedStyle(e).backgroundColor")
     page.click('[data-testid="pay"]')
+    check(f"{tag} the Payment window has no cash amount suggestions", page.locator(".modal .chip").count() == 0 and not any(w in page.locator(".modal").inner_text() for w in ("Cash given", "النقد المستلم")))
     page.fill('[data-testid="pay-cash"]', "200")
     change = page.locator('[data-testid="pay-change"]').inner_text()
     check(f"{tag} checkout is green and has no cheque: cash, card and bank transfer only",
@@ -289,7 +290,9 @@ def counter(browser, lang, email, password):
     rec = pop.value; rec.wait_for_load_state(); rec.wait_for_timeout(1500)
     rtext2 = rec.locator("body").inner_text()
     paid0 = rec.locator('[data-testid="receipt-paid"]').all_inner_texts()
+    blanks = rec.locator('[data-testid="receipt-blank"]').count()
     rec.close()
+    check(f"{tag} the receipt has two empty lines before the totals", blanks == 2, blanks)
     check(f"{tag} the sale screen prints the thobe (drawn with its measurements, the collar, cuff and pocket pictures with their remarks); the Payment window prints the receipt with paid 0 and the balance (no subtotal without a discount)",
           ok_sheet and ("not paid yet" in rtext2 or "لم تُدفع بعد" in rtext2) and f"{total:.2f}" in rtext2
           and not ("Subtotal" in rtext2 or "المجموع" in rtext2) and ("Balance due" in rtext2 or "المبلغ المتبقي" in rtext2)
@@ -366,6 +369,10 @@ def counter(browser, lang, email, password):
           and page.locator('main input[type="file"]').count() == 0, head[:200])
     check(f"{tag} the move-stage button is on the Stages card, not at the top",
           page.locator('[data-testid="detail-advance"]').count() == 0 or page.locator('[data-testid="order-stages"] [data-testid="detail-advance"]').count() == 1)
+    tot_, paid_, bal_ = (page.locator(f'[data-testid="{x}"]').inner_text() for x in ("sum-total", "sum-paid", "sum-balance"))
+    dg = lambda x: float("".join(ch for ch in x if ch.isdigit() or ch == ".") or 0)
+    check(f"{tag} the order's Payment card shows Total, Paid and Balance",
+          abs(dg(tot_) - total) < 0.01 and abs(dg(paid_) - 100) < 0.01 and abs(dg(bal_) - (total - 100)) < 0.01, f"{tot_} {paid_} {bal_} {total}")
     check(f"{tag} the balance-due alert is amber", page.locator('[data-testid="balance-due"]').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 244, 222)")
     check(f"{tag} order colours: the customer card gold, the payment green, the next stage blue",
           page.locator('[data-testid="order-customer"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(247, 239, 221)" and page.locator('[data-testid="take-payment"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)"

@@ -64,7 +64,7 @@ const itemName = (i: any) =>
       ? `${L(i.snapshot.product)}${i.snapshot.size ? ` · ${i.snapshot.size}` : ''}`
       : t('Sale', 'مبيعات');
 
-function Totals({ r, biz }: { r: any; biz: Biz }) {
+function Totals({ r, biz, gap }: { r: any; biz: Biz; gap?: boolean }) {
   const row = (label: string, v: number, strong = false) => (
     <tr style={strong ? { fontWeight: 700, fontSize: '1.15em' } : undefined}><td colSpan={2}>{label}</td><td className="e num">{money2(v)}</td></tr>
   );
@@ -73,6 +73,8 @@ function Totals({ r, biz }: { r: any; biz: Biz }) {
   const discount = r.items.reduce((a: number, i: any) => a + Number(i.discount || 0), 0) + Number(r.discount || 0);
   return (
     <>
+      {/* On the receipt: two empty lines between the items and the totals. */}
+      {gap ? <><tr className="blank-line" data-testid="receipt-blank"><td colSpan={3}>&nbsp;</td></tr><tr className="blank-line" data-testid="receipt-blank"><td colSpan={3}>&nbsp;</td></tr></> : null}
       {discount > 0 ? row(t('Subtotal', 'المجموع'), original) : null}
       {discount > 0 ? row(t('Discount', 'الخصم'), -discount) : null}
       {r.service_charge > 0 ? row(`${t('Service', 'الخدمة')}${r.service_en ? ` · ${L({ name_en: r.service_en, name_ar: r.service_ar })}` : ''}`, r.service_charge) : null}
@@ -108,7 +110,7 @@ function Receipt({ r, biz }: { r: any; biz: Biz }) {
               <td className="e num">{money2(Number(i.unit_price) * i.qty)}</td>
             </tr>
           ))}
-          <Totals r={r} biz={biz} />
+          <Totals r={r} biz={biz} gap />
         </tbody>
       </table>
       {r.expected_delivery && r.thobe_count > 0 ? <div className="c strong" style={{ marginTop: 6 }}>{t('Ready by', 'موعد الاستلام')} {date(r.expected_delivery)}</div> : null}
