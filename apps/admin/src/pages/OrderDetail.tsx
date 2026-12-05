@@ -314,8 +314,12 @@ export default function OrderDetail() {
               {can('returns') && o.stage === 'delivered' && o.items.some((i) => i.kind !== 'imported' && i.qty > i.returned_qty) ? (
                 <button className="btn sm secondary" data-testid="start-return" onClick={() => setReturnOpen({ qty: {}, method: o.payments.some((p) => p.provider === 'cash') ? 'cash' : o.payments[0]?.provider === 'card_machine' ? 'card' : 'sadad', restock: true, note: '' })}><RotateCcw size={13} /> {t('Return items', 'إرجاع أصناف')}</button>
               ) : null}
-              {can('returns') && o.paid_at && refundable > 0 ? (
-                <button className="btn sm pay" data-testid="record-refund" onClick={() => { setRefund({ amount: o.stage === 'cancelled' ? String(refundable) : '', reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'دفع المتبقي')}</button>
+              {/* On a live order the card takes the balance; a refund is recorded only for a cancelled order with money to give back. */}
+              {can('pos') && o.balance > 0 && o.stage !== 'cancelled' ? (
+                <button className="btn sm pay" data-testid="card-take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button>
+              ) : null}
+              {can('returns') && o.stage === 'cancelled' && o.paid_at && refundable > 0 ? (
+                <button className="btn sm secondary" data-testid="record-refund" onClick={() => { setRefund({ amount: String(refundable), reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'تسجيل استرداد')}</button>
               ) : null}
               {can('returns') && !['delivered', 'cancelled', 'out_for_delivery'].includes(o.stage) ? (
                 <button className="btn sm danger" onClick={() => setCancelOpen(true)}>{t('Cancel order', 'إلغاء الطلب')}</button>

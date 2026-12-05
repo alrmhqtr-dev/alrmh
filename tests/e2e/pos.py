@@ -373,6 +373,9 @@ def counter(browser, lang, email, password):
     dg = lambda x: float("".join(ch for ch in x if ch.isdigit() or ch == ".") or 0)
     check(f"{tag} the order's Payment card shows Total, Paid and Balance",
           abs(dg(tot_) - total) < 0.01 and abs(dg(paid_) - 100) < 0.01 and abs(dg(bal_) - (total - 100)) < 0.01, f"{tot_} {paid_} {bal_} {total}")
+    check(f"{tag} the Payment card offers Take payment (green), not Record refund",
+          page.locator('[data-testid="card-take-payment"]').count() == 1 and page.locator('[data-testid="record-refund"]').count() == 0
+          and page.locator('[data-testid="card-take-payment"]').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)")
     check(f"{tag} the balance-due alert is amber", page.locator('[data-testid="balance-due"]').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 244, 222)")
     check(f"{tag} order colours: the customer card gold, the payment green, the next stage blue",
           page.locator('[data-testid="order-customer"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(247, 239, 221)" and page.locator('[data-testid="take-payment"]').first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)"
@@ -704,10 +707,7 @@ def workshop(browser, lang):
     check(f"{tag} an invoice shows the payments, not the measurements",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1, body[:200])
     page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measure-"]', timeout=15000)
-    check(f"{tag} the refund button reads دفع المتبقي in Arabic and is green",
-          page.locator('[data-testid="record-refund"]').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(31, 122, 58)"
-          and page.locator('[data-testid="record-refund"]').count() == 1 and page.locator('[data-testid="record-refund"]').inner_text().strip() == ("Record refund" if lang == "en" else "دفع المتبقي"),
-          page.locator('[data-testid="record-refund"]').all_inner_texts())
+    check(f"{tag} a paid order has no Record refund and nothing to take", page.locator('[data-testid="record-refund"]').count() == 0 and page.locator('[data-testid="card-take-payment"]').count() == 0)
     check(f"{tag} the same order from the workshop has only a Measurements button; when and what was measured is on the Measurements page",
           page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measured-"]').count() == 0)
     mbtn = page.locator('[data-testid^="measure-"]').first
