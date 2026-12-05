@@ -6,7 +6,7 @@ import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { L, t } from '../lib/i18n';
 import { date, methodLabel, money, num, todayQatar } from '../lib/format';
-import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, Tabs, TextArea, lastDays, openPrint, useToast, type Range, confirmDelete } from '../ui';
+import { BranchSelect, DateRange, Empty, Field, Input, Loading, Modal, PageHead, Select, Stat, Tabs, TextArea, lastDays, openPrint, useToast, type Range, confirmDelete, confirmSave } from '../ui';
 import { ItemPicker, type Pickable } from '../items';
 import { PayModal } from './Suppliers';
 
@@ -208,7 +208,7 @@ export function PurchaseDetail() {
         <button className="btn secondary" onClick={() => openPrint(`purchase/${d.id}`)}><Printer size={15} /> {t('Print', 'طباعة')}</button>
         {can('purchases') && d.status === 'ordered' ? (
           <>
-            <button className="btn secondary" onClick={() => confirm(t('Cancel this order?', 'إلغاء هذا الطلب؟')) && act.mutate('cancel')}>{t('Cancel order', 'إلغاء الطلب')}</button>
+            <button className="btn secondary del" data-testid="purchase-cancel" onClick={async () => (await confirmSave({ danger: true, title: t('Cancel this purchase order?', 'إلغاء أمر الشراء هذا؟'), message: t("This can't be undone.", 'لا يمكن التراجع عن ذلك.'), ok: t('Cancel order', 'إلغاء الطلب') })) && act.mutate('cancel')}>{t('Cancel order', 'إلغاء الطلب')}</button>
             <button className="btn" data-testid="po-receive" onClick={() => act.mutate('receive')}>{t('Mark received', 'تم الاستلام')}</button>
           </>
         ) : null}

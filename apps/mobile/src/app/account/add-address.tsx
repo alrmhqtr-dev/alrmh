@@ -82,7 +82,7 @@ export default function AddAddress() {
         <BottomBar>
           <View style={{ gap: 6 }}>
             <Button testID="address-save" label={t('common.save')} onPress={save} loading={busy} disabled={!valid} />
-            {editing ? <Button testID="address-remove" label={t('address.remove')} kind="ghost" icon={Trash2} onPress={() => setConfirmRemove(true)} disabled={busy} /> : null}
+            {editing ? <Button testID="address-remove" label={t('address.remove')} kind="danger" icon={Trash2} onPress={() => setConfirmRemove(true)} disabled={busy} /> : null}
           </View>
         </BottomBar>
       }

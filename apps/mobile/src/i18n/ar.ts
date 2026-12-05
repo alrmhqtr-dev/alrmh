@@ -228,6 +228,7 @@ export const ar: Record<StringKey, string> = {
   'basket.items': '{n} منتجات',
   'basket.item1': 'منتج واحد',
   'basket.checkout': 'إتمام الطلب',
+  'basket.removeQ': 'إزالة هذا من السلة؟',
 
   'checkout.title': 'إتمام الطلب',
   'checkout.deliverTo': 'التوصيل إلى',

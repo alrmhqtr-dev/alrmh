@@ -477,7 +477,7 @@ export default function Pos() {
                         <span className="strong small">{nameOf(l)}</span>
                         <div className="row" style={{ gap: 8 }}>
                           <span className="stepper">
-                            <button onClick={() => (l.qty > 1 ? setLine(l.key, { qty: l.qty - 1 }) : setLines((ls) => ls.filter((x) => x.key !== l.key)))} aria-label={t('One less', 'نقص واحد')}><Minus size={14} /></button>
+                            <button data-testid={`cart-minus-${l.key}`} onClick={async () => (l.qty > 1 ? setLine(l.key, { qty: l.qty - 1 }) : (await confirmDelete(t('this item from the sale', 'هذا الصنف من الفاتورة'))) && setLines((ls) => ls.filter((x) => x.key !== l.key)))} aria-label={t('One less', 'نقص واحد')}><Minus size={14} /></button>
                             <span data-testid={`qty-${i}`}>{l.qty}</span>
                             <button onClick={() => setLine(l.key, { qty: l.qty + 1 })} aria-label={t('One more', 'زد واحدًا')}><Plus size={14} /></button>
                           </span>
@@ -549,7 +549,7 @@ export default function Pos() {
                 {t('Pay', 'الدفع')} {q ? money(q.total) : ''}
               </button>
             ) : null}
-            {lines.length ? <button className="btn ghost sm" onClick={reset}>{t('Clear', 'مسح الفاتورة')}</button> : null}
+            {lines.length ? <button className="btn ghost sm del" data-testid="cart-clear" onClick={async () => (await confirmDelete(t('everything in this sale', 'كل ما في الفاتورة'), t('The items and the customer are cleared from the sale.', 'تُمسح الأصناف والعميل من الفاتورة.'))) && reset()}>{t('Clear', 'مسح الفاتورة')}</button> : null}
           </div>
           {staff && !can('pos.discount') ? <div className="small muted">{t('Discounts can be given by a manager.', 'يمكن للمدير إعطاء الخصومات.')}</div> : null}
         </div>

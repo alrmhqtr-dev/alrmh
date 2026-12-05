@@ -226,6 +226,7 @@ export const en = {
   'basket.items': '{n} items',
   'basket.item1': '1 item',
   'basket.checkout': 'Checkout',
+  'basket.removeQ': 'Remove this from your basket?',
 
   'checkout.title': 'Checkout',
   'checkout.deliverTo': 'Deliver to',

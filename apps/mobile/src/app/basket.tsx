@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ShoppingBag, Star } from 'lucide-react-native';
 import { useLocale } from '@/i18n';
@@ -7,7 +8,7 @@ import { api } from '@/api/client';
 import { useBasket, type Basket, type BasketLine } from '@/api/hooks';
 import { useSession } from '@/state/session';
 import { Button, Card, EmptyState, ErrorState, Icon, Loading, Stepper, Text, Touch } from '@/ui/primitives';
-import { BottomBar, Header, Screen } from '@/ui/layout';
+import { BottomBar, Header, Screen, Sheet } from '@/ui/layout';
 import { ProductArt, ThobeArt } from '@/ui/art';
 import { colors, radius } from '@/theme/tokens';
 
@@ -27,6 +28,8 @@ export default function BasketScreen() {
   const qc = useQueryClient();
   const { signedIn } = useSession();
   const basket = useBasket();
+  // Taking the last one off removes the line, so it asks first.
+  const [removing, setRemoving] = useState<BasketLine | null>(null);
   const setQty = useMutation({
     mutationFn: ({ id, qty }: { id: string; qty: number }) => api<Basket>(`/basket/items/${id}`, { method: 'PATCH', body: { qty } }),
     onSuccess: (data) => {
@@ -83,7 +86,7 @@ export default function BasketScreen() {
                 )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                   <Text variant="bodyStrong">{f.money(line.lineTotal)}</Text>
-                  <Stepper compact value={line.qty} min={0} onChange={(qty) => setQty.mutate({ id: line.id, qty })} />
+                  <Stepper compact value={line.qty} min={0} onChange={(qty) => (qty === 0 ? setRemoving(line) : setQty.mutate({ id: line.id, qty }))} />
                 </View>
               </View>
             </Card>
@@ -113,6 +116,24 @@ export default function BasketScreen() {
           </Touch>
         </>
       )}
+      <Sheet visible={Boolean(removing)} onClose={() => setRemoving(null)}>
+        <Text variant="h2">{t('basket.removeQ')}</Text>
+        {removing ? (
+          <Text variant="body" color={colors.textSecondary} style={{ marginTop: 8 }}>
+            {removing.kind === 'thobe' ? t('review.custom') : f.name(removing.product)}
+          </Text>
+        ) : null}
+        <View style={{ gap: 6, marginTop: 20 }}>
+          <Button
+            testID="basket-remove-confirm"
+            label={t('common.remove')}
+            kind="danger"
+            loading={setQty.isPending}
+            onPress={() => removing && setQty.mutate({ id: removing.id, qty: 0 }, { onSettled: () => setRemoving(null) })}
+          />
+          <Button label={t('common.cancel')} kind="ghost" onPress={() => setRemoving(null)} />
+        </View>
+      </Sheet>
     </Screen>
   );
 }

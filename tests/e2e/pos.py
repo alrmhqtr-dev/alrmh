@@ -579,6 +579,15 @@ def workshop(browser, lang):
     check(f"{tag} the thobe page takes several cloths, each with its length and number of thobes, on the same measurements: each is a line in the sale",
           blocked and "3" in both and page.locator('.cart-line').count() == 2 and page.locator('[data-testid="qty-0"]').inner_text() == "1" and page.locator('[data-testid="qty-1"]').inner_text() == "2"
           and page.locator('[data-testid="thobe-cloth-row-1"]').count() == 0, f"{blocked} {both}")
+    # Taking the last one off with − and clearing the whole sale both ask first; Cancel keeps everything.
+    page.locator('[data-testid^="cart-minus-"]').first.click(); page.wait_for_selector('[data-testid="confirm-dialog"]', timeout=5000)
+    minus_asked = page.locator('[data-testid="confirm-ok"]').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(198, 40, 40)"
+    page.click('[data-testid="confirm-cancel"]'); page.wait_for_timeout(300)
+    page.click('[data-testid="cart-clear"]'); page.wait_for_selector('[data-testid="confirm-dialog"]', timeout=5000)
+    clear_asked = page.locator('[data-testid="confirm-dialog"]').inner_text()
+    page.click('[data-testid="confirm-cancel"]'); page.wait_for_timeout(300)
+    check(f"{tag} − on the last one and Clear both ask first (red Delete); Cancel keeps the sale",
+          minus_asked and ("Delete" in clear_asked or "حذف" in clear_asked) and page.locator('.cart-line').count() == 2, clear_asked)
     # Checkout with nothing paid now: the whole amount stays on the order as the balance.
     due = float("".join(ch for ch in page.locator('[data-testid="cart-total"]').inner_text() if ch.isdigit() or ch == "."))
     page.click('[data-testid="pay"]'); page.wait_for_selector('[data-testid="pay-confirm"]', timeout=15000)

@@ -91,7 +91,7 @@ export default function AddMember() {
           <View style={{ gap: 6 }}>
             <Button testID="member-save" label={t('common.save')} onPress={() => save(false)} loading={busy} disabled={!name.trim()} />
             {!editing && ret !== 'builder' ? <Button label={t('addMember.saveBook')} kind="ghost" onPress={() => save(true)} disabled={!name.trim() || busy} /> : null}
-            {editing ? <Button testID="member-remove" label={t('member.remove')} kind="ghost" icon={Trash2} onPress={() => setConfirmRemove(true)} disabled={busy} /> : null}
+            {editing ? <Button testID="member-remove" label={t('member.remove')} kind="danger" icon={Trash2} onPress={() => setConfirmRemove(true)} disabled={busy} /> : null}
           </View>
         </BottomBar>
       }

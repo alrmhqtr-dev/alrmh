@@ -8,7 +8,7 @@ import { addDays, day, minuteToTime, money, phone, time, todayQatar } from '../l
 import { t } from '../lib/i18n';
 import { openMeasure } from '../measure';
 import { PlaceOrderModal } from '../place-order';
-import { Empty, Loading, PageHead, Tabs, useToast } from '../ui';
+import { Empty, Loading, PageHead, Tabs, useToast, confirmSave } from '../ui';
 
 type Appt = {
   id: string;
@@ -131,7 +131,7 @@ export default function Appointments() {
                                 <button className="btn sm secondary" data-testid={`fee-paid-${a.member_name}`} onClick={() => feePaid.mutate(a.id)}>{t('Fee paid', 'الرسوم مدفوعة')}</button>
                               ) : null}
                               <button className="btn sm secondary" onClick={() => status.mutate({ id: a.id, s: 'done' })}>{t('Done', 'تمت')}</button>
-                              <button className="btn sm ghost" onClick={() => confirm(t(`Cancel ${a.member_name}'s visit? The customer will be notified.`, `إلغاء زيارة ${a.member_name}؟ سيُبلّغ العميل.`)) && status.mutate({ id: a.id, s: 'cancelled' })}>{t('Cancel', 'إلغاء')}</button>
+                              <button className="btn sm ghost del" data-testid={`visit-cancel-${a.id}`} onClick={async () => (await confirmSave({ danger: true, ok: t('Cancel visit', 'إلغاء الزيارة'), message: t('The customer will be notified.', 'سيتم إبلاغ العميل.'), title: t(`Cancel ${a.member_name}'s visit?`, `إلغاء زيارة ${a.member_name}؟`) })) && status.mutate({ id: a.id, s: 'cancelled' })}>{t('Cancel', 'إلغاء')}</button>
                             </div>
                           ) : null}
                         </td>
