@@ -9,6 +9,7 @@ import {
   nextNumber,
   openRegister,
   orderBalance,
+  stockShortages,
   balanceOf,
   priceSale,
   providerFor,
@@ -45,6 +46,11 @@ const SALE_ROW = `
   coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded,
   coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned,
   (select string_agg(distinct p.provider, ',') from payments p where p.order_id = o.id and p.status = 'paid') as methods,
+  -- Every discount on the sale: on its items and on the whole sale.
+  (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total,
+  -- The order's notes and the notes for the tailor, for the sales list.
+  nullif(concat_ws(' · ', nullif(trim(o.notes), ''),
+    (select string_agg(distinct trim(i.snapshot->>'remarks'), ' · ') from order_items i where i.order_id = o.id and coalesce(trim(i.snapshot->>'remarks'), '') <> '')), '') as notes,
   (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count,
   (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id) as item_count`;
 const SALE_FROM = `orders o left join customers c on c.id = o.customer_id left join branches b on b.id = o.branch_id
@@ -179,13 +185,17 @@ export class PosController {
       q.lines.map((l) => ({ kind: l.kind, qty: l.qty, productId: l.product?.id, size: l.size, fabricId: l.thobe?.fabric?.id, metres: l.thobe?.metres ?? null })),
       db.pool,
     );
-    let stockError: any = null;
-    try {
-      await assertInStock(needs, q.branch.id, db.pool);
-    } catch (e: any) {
-      stockError = e?.response ?? { code: 'out_of_stock' };
-    }
-    return { ...q, stockError };
+    // Each line that asks for more than is in stock, so the counter can say it under that item.
+    const short = await stockShortages(needs, q.branch.id, db.pool);
+    const lineStock = q.lines.map((l) => {
+      const hit = short.find((n) =>
+        l.kind === 'product' ? n.kind === 'product' && n.id === l.product?.id && (n.size ?? '') === (l.size ?? '') : l.kind === 'thobe' && n.kind === 'fabric' && n.id === l.thobe?.fabric?.id,
+      );
+      return hit ? { available: hit.available, needed: hit.qty, unit: hit.kind === 'fabric' ? 'm' : '' } : null;
+    });
+    const first = short[0];
+    const stockError = first ? { code: 'out_of_stock', item: first.name, size: first.size || null, available: first.available } : null;
+    return { ...q, stockError, lineStock };
   }
 
   @Post('pos/sales')
@@ -358,11 +368,12 @@ export class PosController {
       db.one(
         `select count(*) filter (where s.stage <> 'cancelled')::int as count,
                 coalesce(sum(s.total) filter (where s.stage <> 'cancelled'), 0)::float as total,
+                coalesce(sum(s.discount_total) filter (where s.stage <> 'cancelled'), 0)::float as discount,
                 coalesce(sum(s.paid) filter (where s.stage <> 'cancelled'), 0)::float as paid,
                 coalesce(sum(${balance}) filter (where s.stage <> 'cancelled'), 0)::float as balance,
                 coalesce(sum(s.refunded), 0)::float as refunded,
                 count(*)::int as all_rows
-           from (select o.stage, o.total::float as total,
+           from (select o.stage, o.total::float as total, (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total,
                         coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
                         coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded,
                         coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned
@@ -380,6 +391,7 @@ export class PosController {
       totals: {
         count: sum.count,
         total: round2(sum.total),
+        discount: round2(sum.discount),
         paid: round2(sum.paid),
         balance: round2(sum.balance),
         refunded: round2(sum.refunded),

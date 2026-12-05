@@ -73,6 +73,11 @@ check("walk-in: payments stored per method, change taken off the cash", pays == 
 check("walk-in: handed over at the counter", sql(f"select stage from orders where id = '{w['orderId']}'") == "delivered")
 s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 4}]}, "payments": [{"method": "cash", "amount": 400}]}, cashier)
 check("stock: can't sell more than is on the shelf", s == 400 and r.get("code") == "out_of_stock" and r.get("available") == 3, r)
+qs = call("POST", "/admin/pos/quote", {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 1}, {"kind": "product", "productId": pid, "qty": 3}]}, cashier)[1]
+q1 = call("POST", "/admin/pos/quote", {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 4}]}, cashier)[1]
+q2 = call("POST", "/admin/pos/quote", {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 2}]}, cashier)[1]
+check("stock: the quote says which line is short, with what's left (null when there's enough)",
+      q1["lineStock"] == [{"available": 3, "needed": 4, "unit": ""}] and q2["lineStock"] == [None] and q2["stockError"] is None and qs["stockError"]["code"] == "out_of_stock", (q1.get("lineStock"), q2.get("lineStock")))
 s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 1, "price": 1}]}, "payments": [{"method": "cash", "amount": 1}]}, cashier)
 check("discounts: a cashier can't change a price", s == 400 and r.get("code") == "forbidden_discount", r)
 s, r, _ = call("GET", f"/receipts/{w['receiptToken']}")
@@ -293,6 +298,12 @@ daily = call("GET", f"/admin/reports/sales-daily?from={today}&to={today}", token
 day = call("GET", f"/admin/reports/sales-daily/{today}", token=owner)[1]
 check("reports: a day in detail matches its Daily sales row", day["totals"]["count"] == daily["count"] and abs(day["totals"]["net"] - daily["net"]) < 0.01
       and abs(day["totals"]["received"] - daily["received"]) < 0.01 and abs(day["totals"]["discount"] - daily["discount"]) < 0.01 and len(day["sales"]) == daily["count"], (day["totals"], daily))
+sb = call("GET", f"/admin/reports/sales-by-branch?from={today}&to={today}", token=owner)[1]
+sl = call("GET", f"/admin/sales?from={today}&to={today}", token=owner)[1]
+keys = [c["key"] for c in sb["columns"]]
+check("reports: sales by branch has Discounts right after Net sales, and the Sales list's discounts add up the same",
+      keys.index("discount") == keys.index("net") + 1 and abs(sb["totals"]["discount"] - daily["discount"]) < 0.01
+      and abs(sl["totals"]["discount"] - daily["discount"]) < 0.01 and all("discount_total" in r for r in sl["rows"]), (sb["totals"].get("discount"), sl["totals"].get("discount"), daily["discount"]))
 s, _, _ = call("GET", f"/admin/reports/sales-daily/{today}", token=cashier)
 check("reports: a day in detail needs the reports permission", s == 403, s)
 s, _, _ = call("GET", "/admin/reports/sales-daily/not-a-day", token=owner)

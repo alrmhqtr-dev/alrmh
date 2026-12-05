@@ -114,6 +114,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
       }[name]!;
       const rows = await db.many(
         `select ${group.sel}, count(*)::int as count, coalesce(sum(o.total),0)::float as net,
+                coalesce(sum((o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))),0)::float as discount,
                 coalesce(sum((select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid')),0)::float as paid,
                 coalesce(sum(${BALANCE_SQL}),0)::float as due
            from orders o left join branches b on b.id = o.branch_id left join staff_users u on u.id = o.placed_by_staff_id
@@ -126,10 +127,11 @@ async function build(name: string, from: string, to: string, branch: string | nu
         ...(name === 'groups' ? [{ key: 'customers', en: 'Customers', ar: 'العملاء', type: 'int' } as Col] : []),
         { key: 'count', en: 'Number of sales', ar: 'عدد المبيعات', type: 'int' },
         { key: 'net', en: 'Net sales', ar: 'صافي المبيعات', type: 'money' },
+        { key: 'discount', en: 'Discounts', ar: 'الخصومات', type: 'money' },
         { key: 'paid', en: 'Paid', ar: 'المدفوع', type: 'money' },
         { key: 'due', en: 'Due', ar: 'المتبقي', type: 'money' },
       ];
-      return { columns: cols, rows, totals: totalsFor(rows, ['count', 'net', 'paid', 'due']) };
+      return { columns: cols, rows, totals: totalsFor(rows, ['count', 'net', 'discount', 'paid', 'due']) };
     }
     case 'products': {
       const rows = await db.many(
@@ -152,8 +154,8 @@ async function build(name: string, from: string, to: string, branch: string | nu
           { key: 'name', en: 'Item', ar: 'الصنف' },
           { key: 'sku', en: 'SKU', ar: 'الرمز' },
           { key: 'qty', en: 'Sold', ar: 'الكمية المباعة', type: 'int' },
-          { key: 'discount', en: 'Total discounts', ar: 'إجمالي الخصومات', type: 'money' },
           { key: 'revenue', en: 'Revenue', ar: 'الإيراد', type: 'money' },
+          { key: 'discount', en: 'Total discounts', ar: 'إجمالي الخصومات', type: 'money' },
           { key: 'cost', en: 'Cost', ar: 'التكلفة', type: 'money' },
           { key: 'profit', en: 'Profit', ar: 'الربح', type: 'money' },
           { key: 'margin', en: 'Margin', ar: 'الهامش', type: 'percent' },

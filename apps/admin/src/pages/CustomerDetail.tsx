@@ -147,7 +147,7 @@ export default function CustomerDetail() {
                       <td><StageBadge stage={o.stage} /></td>
                       <td className="small">{channelLabel(o.channel)}</td>
                       <td className="small">{date(o.created_at)}</td>
-                      <td className={`right num ${o.balance ? 'tone-gold' : 'muted'}`}>{o.balance ? `${t('due', 'متبقي')} ${money(o.balance)}` : ''}</td>
+                      <td className={`right num ${o.balance ? 'tone-error strong' : 'muted'}`}>{o.balance ? `${t('due', 'متبقي')} ${money(o.balance)}` : ''}</td>
                       <td className="right num">{money(o.total)}</td>
                     </tr>
                   ))}

@@ -53,6 +53,8 @@ type Quote = {
   hasThobes: boolean;
   expectedDelivery: string | null;
   stockError: { code: string; item?: string; size?: string; available?: number } | null;
+  /** Per line: more asked for than is in stock (null when there's enough). */
+  lineStock?: ({ available: number; needed: number; unit: string } | null)[];
 };
 type SaleResult = { orderId: string; number: string; total: number; paid: number; balance: number; change: number; receiptToken: string; pointsToEarn: number };
 
@@ -472,9 +474,14 @@ export default function Pos() {
                 {lines.map((l, i) => {
                   const ql = q?.lines?.[i];
                   return (
-                    <div key={l.key} className="cart-line">
+                    <div key={l.key} className={`cart-line ${q?.lineStock?.[i] ? 'short' : ''}`}>
                       <div className="stack" style={{ gap: 4 }}>
                         <span className="strong small">{nameOf(l)}</span>
+                        {q?.lineStock?.[i] ? (
+                          <span className="small tone-error strong" data-testid={`line-stock-${i}`} role="alert">
+                            {t(`Only ${num(q.lineStock[i]!.available)}${q.lineStock[i]!.unit === 'm' ? ' m' : ''} in stock`, `المتوفر ${num(q.lineStock[i]!.available)}${q.lineStock[i]!.unit === 'm' ? ' م' : ''} فقط`)}
+                          </span>
+                        ) : null}
                         <div className="row" style={{ gap: 8 }}>
                           <span className="stepper">
                             <button data-testid={`cart-minus-${l.key}`} onClick={async () => (l.qty > 1 ? setLine(l.key, { qty: l.qty - 1 }) : (await confirmDelete(t('this item from the sale', 'هذا الصنف من الفاتورة'))) && setLines((ls) => ls.filter((x) => x.key !== l.key)))} aria-label={t('One less', 'نقص واحد')}><Minus size={14} /></button>
@@ -485,14 +492,18 @@ export default function Pos() {
                             <input className="input" style={{ width: 96, height: 30 }} type="number" min={0} data-testid={`line-discount-${i}`} placeholder={t('Discount', 'خصم')} aria-label={t('Discount on this item (QAR)', 'خصم على هذا الصنف (ر.ق)')} value={l.discount ?? ''} onChange={(e) => setLine(l.key, { discount: e.target.value === '' ? null : Number(e.target.value) })} />
                           ) : null}
                         </div>
-                        {ql?.discount > 0 ? <span className="small tone-ok">{t('Discount', 'خصم')} −{money(ql.discount)}{ql.discountLabel && ql.discountLabel !== 'group' ? ` · ${ql.discountLabel}` : ql.discountLabel === 'group' ? ` · ${t('customer group', 'مجموعة العميل')}` : ''}</span> : null}
                       </div>
                       <div className="stack" style={{ gap: 4, alignItems: 'flex-end' }}>
-                        {/* With a discount the original price stays in view, then the discount, then what's due. */}
-                        {ql?.discount > 0 ? <span className="num small muted strike" data-testid={`line-original-${i}`}>{money(ql.unitPrice * ql.qty)}</span> : null}
-                        <span className="num strong" data-testid={`line-total-${i}`}>{ql ? money(ql.lineTotal) : '…'}</span>
+                        {/* The item's full price; a discount is its own row underneath. */}
+                        <span className="num strong" data-testid={`line-original-${i}`}>{ql ? money(ql.unitPrice * ql.qty) : '…'}</span>
                         <button className="btn sm ghost del" data-testid={`cart-remove-${l.key}`} onClick={async () => (await confirmDelete(t('this item from the sale', 'هذا الصنف من الفاتورة'))) && setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={t('Remove', 'حذف')}><Trash2 size={14} /></button>
                       </div>
+                      {ql?.discount > 0 ? (
+                        <div className="cart-disc tone-ok" data-testid={`line-discount-row-${i}`}>
+                          <span>{t('Discount', 'الخصم')}{ql.discountLabel && ql.discountLabel !== 'group' ? ` · ${ql.discountLabel}` : ql.discountLabel === 'group' ? ` · ${t('customer group', 'مجموعة العميل')}` : ''}</span>
+                          <span className="num" data-testid={`line-total-${i}`}>−{money(ql.discount)}</span>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -513,7 +524,7 @@ export default function Pos() {
             </div>
             <TextArea className="input notes" data-testid="sale-notes" maxLength={2000} placeholder={t('Notes on the sale', 'ملاحظات على الفاتورة')} value={notes} onChange={(e) => setNotes(e.target.value)} />
             {quoteError ? <div className="note error">{quoteError}</div> : null}
-            {q?.stockError ? <div className="note error">{errorMessage(new ApiError(q.stockError.code, 400, q.stockError))}</div> : null}
+            {q?.stockError && !q.lineStock?.some(Boolean) ? <div className="note error">{errorMessage(new ApiError(q.stockError.code, 400, q.stockError))}</div> : null}
             {q ? (
               <div className="stack sum-box" style={{ gap: 4 }} data-testid="cart-sum">
                 {(() => {
@@ -549,7 +560,6 @@ export default function Pos() {
                 {t('Pay', 'الدفع')} {q ? money(q.total) : ''}
               </button>
             ) : null}
-            {lines.length ? <button className="btn ghost sm del" data-testid="cart-clear" onClick={async () => (await confirmDelete(t('everything in this sale', 'كل ما في الفاتورة'), t('The items and the customer are cleared from the sale.', 'تُمسح الأصناف والعميل من الفاتورة.'))) && reset()}>{t('Clear', 'مسح الفاتورة')}</button> : null}
           </div>
           {staff && !can('pos.discount') ? <div className="small muted">{t('Discounts can be given by a manager.', 'يمكن للمدير إعطاء الخصومات.')}</div> : null}
         </div>

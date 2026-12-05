@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { api } from './lib/api';
 import { L, t } from './lib/i18n';
 import { date, minuteToTime, money, num, phone } from './lib/format';
+import { StageBadge } from './ui';
 
 type AlertOrder = { id: string; number: string; stage: string; expected_delivery: string | null; customer_name: string | null; phone: string | null; balance: number; thobe_count: number };
 type Visit = { id: string; starts_at: string; customer_name: string; phone: string; member: string; area: string | null };
@@ -34,6 +35,7 @@ function OrderLine({ o, extra }: { o: AlertOrder; extra?: string }) {
     <Link to={`/orders/${o.id}`} className="alert-line">
       <span className="strong num">#{o.number}</span>
       <span className="grow ellipsis" dir="auto">{o.customer_name ?? '—'}</span>
+      {o.phone ? <span className="small muted num ltr">{phone(o.phone)}</span> : null}
       {o.thobe_count > 1 ? <span className="small muted num ltr">×{o.thobe_count}</span> : null}
       <span className="small muted">{extra ?? (o.balance > 0 ? `${t('due', 'متبقي')} ${money(o.balance)}` : '')}</span>
     </Link>
@@ -82,6 +84,103 @@ export function AlertList({ a, compact }: { a: Alerts; compact?: boolean }) {
           {s.body}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Needs attention on Home, as one compact table: a heading row for each group, then its orders, visits
+ * or items with the customer's phone. Rows are highlighted like the group: late in red, not ready for
+ * tomorrow or waiting to be collected in amber, ready for pickup and today's visits in green.
+ */
+export function AlertTable({ a }: { a: Alerts }) {
+  const nav = useNavigate();
+  type Row = { key: string; tone: 'error' | 'amber' | 'ok'; to: string; cells: React.ReactNode[] };
+  const order = (o: AlertOrder, tone: Row['tone'], when?: string): Row => ({
+    key: o.id,
+    tone,
+    to: `/orders/${o.id}`,
+    cells: [
+      <span className="strong num">#{o.number}{o.thobe_count > 1 ? <span className="small muted"> ×{o.thobe_count}</span> : null}</span>,
+      <bdi>{o.customer_name ?? '—'}</bdi>,
+      o.phone ? <span className="num ltr">{phone(o.phone)}</span> : '—',
+      when ?? (o.expected_delivery ? date(o.expected_delivery) : '—'),
+      <StageBadge stage={o.stage} thobes={o.thobe_count > 0} />,
+      o.balance > 0 ? <span className="num strong">{money(o.balance)}</span> : <span className="muted">—</span>,
+    ],
+  });
+  const all: { key: string; title: string; tone: Row['tone']; rows: Row[] }[] = [
+    { key: 'overdue', title: t('Past their pickup date, not ready', 'تجاوزت موعد الاستلام ولم تجهز'), tone: 'error', rows: a.overdue.map((o) => order(o, 'error')) },
+    { key: 'dueTomorrow', title: t('Pickup tomorrow, not ready yet', 'استلام غدًا ولم تجهز بعد'), tone: 'amber', rows: a.dueTomorrow.map((o) => order(o, 'amber')) },
+    { key: 'waiting', title: t(`Ready, not collected for ${a.remindAfterDays}+ days`, `جاهزة ولم تُستلم منذ ${a.remindAfterDays}+ أيام`), tone: 'amber', rows: a.waiting.map((o) => order(o, 'amber')) },
+    { key: 'pickupTomorrow', title: t('Customer pickup tomorrow (ready)', 'استلام العميل غدًا (جاهزة)'), tone: 'ok', rows: a.pickupTomorrow.map((o) => order(o, 'ok')) },
+    {
+      key: 'visits',
+      title: t('Home visits today', 'زيارات منزلية اليوم'),
+      tone: 'ok',
+      rows: a.visitsToday.map((v) => ({
+        key: v.id,
+        tone: 'ok' as const,
+        to: '/appointments',
+        cells: [
+          <span className="strong num">{visitTime(v.starts_at)}</span>,
+          <span><bdi>{v.customer_name}</bdi><span className="small muted"> · {v.member}</span></span>,
+          v.phone ? <span className="num ltr">{phone(v.phone)}</span> : '—',
+          v.area ?? '—',
+          <span className="small muted">{t('Measurement visit', 'زيارة قياس')}</span>,
+          '',
+        ],
+      })),
+    },
+    {
+      key: 'low',
+      title: t('Low stock', 'مخزون منخفض'),
+      tone: 'error',
+      rows: a.lowStock.map((x) => ({
+        key: `${x.kind}${x.id}`,
+        tone: 'error' as const,
+        to: `/stock?q=${encodeURIComponent(x.name_en)}${x.kind === 'product' ? '&tab=products' : ''}`,
+        cells: [
+          <span className="strong">{x.kind === 'fabric' ? t('Cloth', 'قماش') : t('Product', 'منتج')}</span>,
+          L(x),
+          '',
+          '',
+          <span className="small">{t(`Alert at ${num(x.alert_qty)}`, `التنبيه عند ${num(x.alert_qty)}`)}</span>,
+          <span className="num strong">{num(x.qty)}{x.kind === 'fabric' ? ` ${t('m', 'م')}` : ''}</span>,
+        ],
+      })),
+    },
+  ];
+  const groups = all.filter((g) => g.rows.length);
+  if (!groups.length) return <div className="small muted">{t('Nothing needs attention right now.', 'لا شيء يحتاج انتباهك الآن.')}</div>;
+  return (
+    <div className="table-wrap">
+      <table className="attn-table" data-testid="attention-table">
+        <thead>
+          <tr>
+            <th>{t('Order', 'الطلب')}</th>
+            <th>{t('Customer', 'العميل')}</th>
+            <th>{t('Phone', 'الجوال')}</th>
+            <th>{t('Due', 'الموعد')}</th>
+            <th>{t('Stage', 'المرحلة')}</th>
+            <th className="right">{t('Balance', 'المتبقي')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((g) => (
+            <Fragment key={g.key}>
+              <tr className={`attn-group tone-${g.tone}`} data-testid={`attention-${g.key}`}>
+                <td colSpan={6}>{g.title} · {g.rows.length}</td>
+              </tr>
+              {g.rows.map((r) => (
+                <tr key={r.key} className={`click attn-${r.tone}`} onClick={() => nav(r.to)} data-testid={`attention-row-${g.key}`}>
+                  {r.cells.map((c, i) => <td key={i} className={i === 5 ? 'right' : undefined}>{c}</td>)}
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

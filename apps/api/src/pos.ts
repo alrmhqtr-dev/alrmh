@@ -221,6 +221,18 @@ export async function stockNeeds(lines: { kind: string; qty: number; productId?:
   return [...out.values()];
 }
 
+/** Every tracked item the sale needs more of than the branch has (none when selling into negative stock is allowed). */
+export async function stockShortages(needs: StockNeed[], branchId: string, client: Queryable) {
+  const s = await getSettings(client);
+  if (s.pos.allow_negative_stock) return [];
+  const out: (StockNeed & { available: number })[] = [];
+  for (const n of needs) {
+    const have = await stockLevel(n, branchId, client);
+    if (have < n.qty) out.push({ ...n, available: have });
+  }
+  return out;
+}
+
 /** Refuses when a tracked item would go below zero, unless the business allows selling into negative stock. */
 export async function assertInStock(needs: StockNeed[], branchId: string, client: Queryable) {
   const s = await getSettings(client);

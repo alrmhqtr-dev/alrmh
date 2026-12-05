@@ -139,10 +139,10 @@ export default function OrderDetail() {
   return (
     <div className="stack lg">
       <PageHead
-        title={`${invoice ? t('Sale', 'البيع') : t('Order', 'الطلب')} #${o.number}`}
+        title={o.customer_name ?? t('Walk-in', 'زبون عابر')}
         sub={
           <span className="row wrap" style={{ gap: 8 }}>
-            <StageBadge stage={o.stage} thobes={isThobe} /> <span className="badge outline">{channelLabel(o.channel)}</span> {t('Placed', 'التاريخ')} {dateTime(o.created_at)}{o.expected_delivery ? ` · ${t('Due', 'التسليم')} ${date(o.expected_delivery)}` : ''}
+            <StageBadge stage={o.stage} thobes={isThobe} /> <span className="badge outline">{channelLabel(o.channel)}</span>{o.expected_delivery ? ` ${t('Due', 'التسليم')} ${date(o.expected_delivery)}` : ''}
           </span>
         }
       >
@@ -151,65 +151,63 @@ export default function OrderDetail() {
         {invoice ? <Link className="btn ghost" to={`/orders/${o.id}`}>{t('Open the order', 'فتح الطلب')}</Link> : null}
       </PageHead>
 
-      {o.balance > 0 && o.stage !== 'cancelled' ? (
-        <div className="note amber row spread wrap" data-testid="balance-due">
-          <span>{t('Balance due', 'المبلغ المتبقي')}: <b className="num">{money(o.balance)}</b> · {t(`paid ${money(o.paid - o.refunded)} of ${money(o.total - (o.returned ?? 0))}`, `دُفع ${money(o.paid - o.refunded)} من ${money(o.total - (o.returned ?? 0))}`)}{o.refunded > 0 ? <span className="small"> · {t(`${money(o.refunded)} refunded`, `رُدّ ${money(o.refunded)}`)}</span> : null}</span>
-          {can('pos') ? <button className="btn sm pay" data-testid="take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button> : null}
-        </div>
-      ) : null}
       {o.stage === 'cancelled' && refundable > 0 ? (
         <div className="note amber" data-testid="refund-due">{t(`Refund due: ${money(refundable)}. Refund the customer, then record it here so they are told.`, `مبلغ مستحق للرد: ${money(refundable)}. رُدّه للعميل ثم سجّله هنا ليُبلّغ.`)}</div>
       ) : null}
 
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(280px, 1fr)', alignItems: 'start' }}>
         <div className="stack lg">
-          {thobes.map((it) => {
-            const s = it.snapshot;
-            return (
-              <div key={it.id} className="card pad stack">
-                <div className="row spread">
-                  <div>
-                    <h3>{t('Thobe for', 'ثوب لـ')} {s.member?.name} {it.qty > 1 ? <span className="badge dark">×{it.qty}</span> : null}</h3>
-                    <div className="small secondary">{RELATION[s.member?.relation ?? 'self']}</div>
-                  </div>
-                  <div className="row" style={{ gap: 10 }}>
-                    {!invoice && can('workshop', 'pos') && s.member?.id ? (
-                      <button className="btn sm secondary no-print" data-testid={`measure-${s.member.name}`} onClick={() => openMeasure(s.member.id)}>
-                        <Ruler size={14} /> {t('Measurements', 'المقاسات')}
-                      </button>
-                    ) : null}
-                    <span className="num strong">{money(it.line_total)}</span>
-                  </div>
-                </div>
-                {/* Measurements, and the collar, cuff and detail remarks, are on the Measurements page only. */}
-                <div className="grid k4">
-                  <div><div className="overline">{t('Cloth', 'القماش')}</div><div className="strong">{L(s.thobe?.fabric)}{s.thobe?.colour ? <span className="small secondary"> · {L(s.thobe.colour)}</span> : null}</div></div>
-                  <div><div className="overline">{t('Length', 'الطول')}</div><div className="strong num">{s.thobe?.metres ? `${num(s.thobe.metres)} ${t('m', 'م')}` : '—'}</div></div>
-                </div>
-                {it.discount > 0 ? <div className="small tone-ok">{t('Discount', 'خصم')} −{money(it.discount)}</div> : null}
-                {s.remarks && !invoice ? <div className="note" style={{ whiteSpace: 'pre-line' }} data-testid={`tailor-notes-${it.id}`}>{t('Notes for the tailor', 'ملاحظات للخياط')}: “{s.remarks}”</div> : null}
-              </div>
-            );
-          })}
-          {o.items.filter((i) => i.kind !== 'thobe').length ? (
-            <div className="card table-wrap">
-              <table>
-                <thead>
-                  <tr><th>{t('Item', 'الصنف')}</th><th>{t('Size', 'المقاس')}</th><th>{t('Qty', 'الكمية')}</th><th className="right">{t('Total', 'الإجمالي')}</th></tr>
-                </thead>
-                <tbody>
-                  {o.items.filter((i) => i.kind !== 'thobe').map((i) => (
-                    <tr key={i.id}>
-                      <td>{i.kind === 'reward' ? `${t('Reward', 'مكافأة')}: ${L(i.snapshot.product)}` : i.kind === 'imported' ? t(`Imported sale (Mada #${i.snapshot.invoice})`, `مبيعات مستوردة (مدى #${i.snapshot.invoice})`) : L(i.snapshot.product)}{i.discount > 0 ? <div className="small tone-ok">{t('Discount', 'خصم')} −{money(i.discount)}</div> : null}</td>
-                      <td>{i.snapshot.size ?? '—'}</td>
-                      <td>{i.qty}{i.returned_qty ? <span className="small muted"> ({t('returned', 'مرتجع')} {i.returned_qty})</span> : null}</td>
-                      <td className="right num">{i.kind === 'reward' ? t('Free', 'مجاني') : money(i.line_total)}</td>
+          <div className="card table-wrap invoice-items" data-testid="order-items">
+            <table>
+              <thead>
+                <tr className="invoice-head">
+                  <th colSpan={2} data-testid="invoice-number">{t('Invoice', 'فاتورة')} #{o.number}</th>
+                  <th className="right" data-testid="invoice-date">{dateTime(o.created_at)}</th>
+                </tr>
+                <tr><th>{t('Item', 'الصنف')}</th><th className="right">{t('Qty', 'الكمية')}</th><th className="right">{t('Total', 'الإجمالي')}</th></tr>
+              </thead>
+              <tbody>
+                {thobes.map((it) => {
+                  const s = it.snapshot;
+                  return (
+                    <tr key={it.id} data-testid={`item-thobe-${it.id}`}>
+                      <td>
+                        <div className="strong">({t('Thobe', 'ثوب')}) {L(s.thobe?.fabric)}{s.thobe?.metres ? ` · ${num(s.thobe.metres)} ${t('m', 'م')}` : ''}</div>
+                        <div className="small secondary">{t('For', 'لـ')} {s.member?.name}{s.member?.relation && s.member.relation !== 'self' ? ` · ${RELATION[s.member.relation]}` : ''}</div>
+                        {it.discount > 0 ? <div className="small tone-ok">{t('Discount', 'خصم')} −{money(it.discount)}</div> : null}
+                        {s.remarks && !invoice ? <div className="note small" style={{ whiteSpace: 'pre-line', marginTop: 6 }} data-testid={`tailor-notes-${it.id}`}>{t('Notes for the tailor', 'ملاحظات للخياط')}: “{s.remarks}”</div> : null}
+                        {/* Measurements, and the collar, cuff and detail remarks, are on the Measurements page only. */}
+                        {!invoice && can('workshop', 'pos') && s.member?.id ? (
+                          <button className="btn sm secondary no-print" style={{ marginTop: 6 }} data-testid={`measure-${s.member.name}`} onClick={() => openMeasure(s.member.id)}>
+                            <Ruler size={14} /> {t('Measurements', 'المقاسات')}
+                          </button>
+                        ) : null}
+                      </td>
+                      <td className="right num">{it.qty}</td>
+                      <td className="right num">{money(it.line_total)}</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
+                  );
+                })}
+                {o.items.filter((i) => i.kind !== 'thobe').map((i) => (
+                  <tr key={i.id}>
+                    <td>
+                      <div className="strong">{i.kind === 'reward' ? `${t('Reward', 'مكافأة')}: ${L(i.snapshot.product)}` : i.kind === 'imported' ? t(`Imported sale (Mada #${i.snapshot.invoice})`, `مبيعات مستوردة (مدى #${i.snapshot.invoice})`) : L(i.snapshot.product)}</div>
+                      {i.snapshot.size ? <div className="small secondary">{t('Size', 'المقاس')} {i.snapshot.size}</div> : null}
+                      {i.discount > 0 ? <div className="small tone-ok">{t('Discount', 'خصم')} −{money(i.discount)}</div> : null}
+                    </td>
+                    <td className="right num">{i.qty}{i.returned_qty ? <span className="small muted"> ({t('returned', 'مرتجع')} {i.returned_qty})</span> : null}</td>
+                    <td className="right num">{i.kind === 'reward' ? t('Free', 'مجاني') : money(i.line_total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="total-row" data-testid="items-total">
+                  <td colSpan={2}>{t('Total', 'الإجمالي')}</td>
+                  <td className="right num">{money(o.total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           {!invoice && o.photos.length ? (
             <div className="card pad stack">
               <div className="overline">{t('Thobe photos', 'صور الأثواب')}</div>
@@ -311,12 +309,9 @@ export default function OrderDetail() {
             </div>
             {o.customer_id ? <div className="small muted">{o.points_awarded ? t(`${o.points_to_earn} points awarded`, `مُنحت ${o.points_to_earn} نقطة`) : t(`${o.points_to_earn} points ${isThobe ? 'when collected' : 'on delivery'}`, `${o.points_to_earn} نقطة عند ${isThobe ? 'الاستلام' : 'التوصيل'}`)}</div> : null}
             <div className="row wrap" style={{ gap: 6 }}>
-              {can('returns') && o.stage === 'delivered' && o.items.some((i) => i.kind !== 'imported' && i.qty > i.returned_qty) ? (
-                <button className="btn sm secondary" data-testid="start-return" onClick={() => setReturnOpen({ qty: {}, method: o.payments.some((p) => p.provider === 'cash') ? 'cash' : o.payments[0]?.provider === 'card_machine' ? 'card' : 'sadad', restock: true, note: '' })}><RotateCcw size={13} /> {t('Return items', 'إرجاع أصناف')}</button>
-              ) : null}
               {/* On a live order the card takes the balance; a refund is recorded only for a cancelled order with money to give back. */}
               {can('pos') && o.balance > 0 && o.stage !== 'cancelled' ? (
-                <button className="btn sm pay" data-testid="card-take-payment" onClick={() => setPayOpen({ amount: String(o.balance), method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button>
+                <button className="btn sm pay" data-testid="card-take-payment" onClick={() => setPayOpen({ amount: '', method: 'cash', reference: '' })}><Wallet size={14} /> {t('Take payment', 'استلام دفعة')}</button>
               ) : null}
               {can('returns') && o.stage === 'cancelled' && o.paid_at && refundable > 0 ? (
                 <button className="btn sm secondary" data-testid="record-refund" onClick={() => { setRefund({ amount: String(refundable), reference: '', note: '', method: o.channel === 'app' ? 'sadad' : 'cash' }); setRefundOpen(true); }}>{t('Record refund', 'تسجيل استرداد')}</button>
@@ -334,7 +329,7 @@ export default function OrderDetail() {
         <Modal title={t('Take payment', 'استلام دفعة')} onClose={() => setPayOpen(null)} footer={<><button className="btn secondary" onClick={() => setPayOpen(null)}>{t('Cancel', 'إلغاء')}</button><button className="btn pay" data-testid="payment-save" disabled={!(Number(payOpen.amount) > 0) || takePayment.isPending} onClick={() => takePayment.mutate()}>{t('Save', 'حفظ')}</button></>}>
           <div className="note">{t(`Due: ${money(o.balance)}`, `المستحق: ${money(o.balance)}`)}</div>
           <div className="grid k2">
-            <Field label={t('Amount', 'المبلغ')}><Input data-testid="payment-amount" type="number" min={0} max={o.balance} value={payOpen.amount} onChange={(e) => setPayOpen({ ...payOpen, amount: e.target.value })} /></Field>
+            <Field label={t('Amount', 'المبلغ')}><Input data-testid="payment-amount" type="number" min={0} max={o.balance} autoFocus placeholder={money(o.balance)} value={payOpen.amount} onChange={(e) => setPayOpen({ ...payOpen, amount: e.target.value })} /></Field>
             <Field label={t('Method', 'الطريقة')}>
               <Select value={payOpen.method} onChange={(e) => setPayOpen({ ...payOpen, method: e.target.value })}>{['cash', 'card', 'bank_transfer'].map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}</Select>
             </Field>

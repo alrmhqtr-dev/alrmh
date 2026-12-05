@@ -81,7 +81,7 @@ function DayDetailModal({ day, branch, onClose }: { day: string; branch: string;
             {x.sales.length ? (
               <div className="card table-wrap">
                 <table data-testid="day-sales">
-                  <thead><tr><th>#</th><th>{t('Time', 'الوقت')}</th><th>{t('Customer', 'العميل')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th className="right">{t('Paid', 'المدفوع')}</th><th className="right">{t('Due', 'المتبقي')}</th></tr></thead>
+                  <thead><tr><th>#</th><th>{t('Time', 'الوقت')}</th><th>{t('Customer', 'العميل')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Paid', 'المدفوع')}</th><th className="right">{t('Due', 'المتبقي')}</th></tr></thead>
                   <tbody>
                     {x.sales.map((o) => (
                       <tr key={o.id} className="click" onClick={() => open(o.id)} data-testid={`day-sale-${o.number}`}>
@@ -89,15 +89,15 @@ function DayDetailModal({ day, branch, onClose }: { day: string; branch: string;
                         <td className="small">{time(o.created_at)}</td>
                         <td>{o.customer_name ?? <span className="muted">{t('Walk-in', 'زبون عابر')}</span>}<div className="small muted num">{o.phone ? phone(o.phone) : ''}</div></td>
                         <td><StageBadge stage={o.stage} thobes={o.thobe_count > 0} channel={o.channel} /></td>
-                        <td className="right num">{o.discount ? money(o.discount) : '—'}</td>
                         <td className="right num">{money(o.total)}</td>
+                        <td className="right num tone-ok">{o.discount ? `−${money(o.discount)}` : '—'}</td>
                         <td className="right num">{money(o.paid)}</td>
-                        <td className={`right num ${o.balance ? 'strong' : 'muted'}`}>{o.balance ? money(o.balance) : '—'}</td>
+                        <td className={`right num tone-error ${o.balance ? 'strong' : ''}`}>{o.balance ? money(o.balance) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="total-row"><td colSpan={4}>{t('Total', 'الإجمالي')}</td><td className="right num">{money(x.totals.discount)}</td><td className="right num">{money(x.totals.net)}</td><td className="right num">{money(x.sales.reduce((a, o) => a + o.paid, 0))}</td><td className="right num">{x.totals.balance ? money(x.totals.balance) : '—'}</td></tr>
+                    <tr className="total-row"><td colSpan={4}>{t('Total', 'الإجمالي')}</td><td className="right num">{money(x.totals.net)}</td><td className="right num tone-ok">{x.totals.discount ? `−${money(x.totals.discount)}` : '—'}</td><td className="right num">{money(x.sales.reduce((a, o) => a + o.paid, 0))}</td><td className="right num">{x.totals.balance ? money(x.totals.balance) : '—'}</td></tr>
                   </tfoot>
                 </table>
               </div>

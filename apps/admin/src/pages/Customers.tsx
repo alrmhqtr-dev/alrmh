@@ -54,7 +54,7 @@ export default function Customers() {
                   <td className="small">{date(c.created_at)}</td>
                   <td className="right num">{c.orders}</td>
                   <td className="right num">{money(c.spent)}</td>
-                  <td className={`right num ${c.due ? 'tone-gold strong' : 'muted'}`}>{c.due ? money(c.due) : '—'}</td>
+                  <td className={`right num ${c.due ? 'tone-error strong' : 'muted'}`}>{c.due ? money(c.due) : '—'}</td>
                   <td className="right num">{num(c.points)}</td>
                 </tr>
               ))}

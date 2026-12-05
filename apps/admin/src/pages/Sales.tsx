@@ -20,6 +20,8 @@ type SaleRow = {
   balance: number;
   refunded: number;
   methods: string | null;
+  notes: string | null;
+  discount_total: number;
   branch_en: string | null;
   branch_ar: string | null;
   customer_name: string | null;
@@ -44,7 +46,7 @@ export function Sales() {
     setParams(p);
   };
   const qs = new URLSearchParams({ from: range.from, to: range.to, ...(branch ? { branch } : {}), ...(channel ? { channel } : {}), ...(payment ? { payment } : {}), ...(q ? { q } : {}) });
-  const list = useQuery({ queryKey: ['sales', qs.toString()], queryFn: () => api<{ rows: SaleRow[]; more?: number; totals: { count: number; total: number; paid: number; balance: number; refunded: number } }>(`/sales?${qs}`) });
+  const list = useQuery({ queryKey: ['sales', qs.toString()], queryFn: () => api<{ rows: SaleRow[]; more?: number; totals: { count: number; total: number; discount: number; paid: number; balance: number; refunded: number } }>(`/sales?${qs}`) });
   return (
     <div className="stack lg">
       <PageHead title={channel === 'pos' ? t('POS list', 'قائمة نقطة البيع') : t('All sales', 'كل المبيعات')} sub={t('Counter sales, app orders and orders placed at a visit, with what was paid and what is still due.', 'مبيعات نقطة البيع وطلبات التطبيق والطلبات في الزيارة، مع المدفوع والمتبقي.')}>
@@ -76,7 +78,7 @@ export function Sales() {
             <div className="card pad kpi"><div className="overline">{t('Sales', 'الفواتير')}</div><div className="value num">{list.data.totals.count}</div></div>
             <div className="card pad kpi"><div className="overline">{t('Total', 'الإجمالي')}</div><div className="value num">{money(list.data.totals.total)}</div></div>
             <div className="card pad kpi"><div className="overline">{t('Paid', 'المدفوع')}</div><div className="value num">{money(list.data.totals.paid)}</div><div className="small muted">{t('Refunded', 'المسترد')} {money(list.data.totals.refunded)}</div></div>
-            <div className="card pad kpi"><div className="overline">{t('Still due', 'المتبقي')}</div><div className={`value num ${list.data.totals.balance ? 'tone-gold' : ''}`}>{money(list.data.totals.balance)}</div></div>
+            <div className="card pad kpi"><div className="overline">{t('Still due', 'المتبقي')}</div><div className={`value num ${list.data.totals.balance ? 'tone-error' : ''}`} data-testid="sales-due">{money(list.data.totals.balance)}</div></div>
           </div>
           <div className="card table-wrap">
             {list.data.rows.length ? (
@@ -89,9 +91,10 @@ export function Sales() {
                     <th>{t('Channel', 'القناة')}</th>
                     <th>{t('Branch', 'الفرع')}</th>
                     <th>{t('Status', 'الحالة')}</th>
-                    <th>{t('Paid by', 'طريقة الدفع')}</th>
+                    <th>{t('Notes', 'ملاحظات')}</th>
                     <th className="right">{t('Total', 'الإجمالي')}</th>
-                    <th className="right">{t('Due', 'المتبقي')}</th>
+                    <th className="right">{t('Discount', 'الخصم')}</th>
+                    <th className="right tone-error">{t('Due', 'المتبقي')}</th>
                     <th><span className="sr-only">{t('Actions', 'إجراءات')}</span></th>
                   </tr>
                 </thead>
@@ -104,9 +107,10 @@ export function Sales() {
                       <td className="small">{channelLabel(r.channel)}</td>
                       <td className="small">{L({ name_en: r.branch_en, name_ar: r.branch_ar }) || t('Online', 'أونلاين')}</td>
                       <td><StageBadge stage={r.stage} thobes={r.thobe_count > 0} channel={r.channel} /></td>
-                      <td className="small">{(r.methods ?? '').split(',').filter(Boolean).map(methodLabel).join(' + ') || '—'}</td>
+                      <td className="small" data-testid={`sale-notes-${r.number}`}>{r.notes ? <div className="notes-cell" title={r.notes}>{r.notes}</div> : <span className="muted">—</span>}</td>
                       <td className="right num">{money(r.total)}</td>
-                      <td className={`right num ${r.balance ? 'tone-gold strong' : 'muted'}`}>{r.balance ? money(r.balance) : '—'}</td>
+                      <td className="right num tone-ok" data-testid={`sale-discount-${r.number}`}>{r.discount_total ? `−${money(r.discount_total)}` : <span className="muted">—</span>}</td>
+                      <td className={`right num tone-error ${r.balance ? 'strong' : ''}`} data-testid={`sale-due-${r.number}`}>{r.balance ? money(r.balance) : '—'}</td>
                       <td className="right" onClick={(e) => e.stopPropagation()}>
                         <span className="row nowrap" style={{ gap: 2, justifyContent: 'flex-end' }}>
                           {r.thobe_count > 0 ? (
@@ -125,7 +129,8 @@ export function Sales() {
                       {list.data.more ? <span className="small muted"> · {t(`latest ${list.data.rows.length} listed; the total covers all ${list.data.rows.length + list.data.more}`, `آخر ${list.data.rows.length} معروضة؛ الإجمالي يشمل ${list.data.rows.length + list.data.more}`)}</span> : null}
                     </td>
                     <td className="right num">{money(list.data.totals.total)}</td>
-                    <td className="right num">{list.data.totals.balance ? money(list.data.totals.balance) : '—'}</td>
+                    <td className="right num tone-ok">{list.data.totals.discount ? `−${money(list.data.totals.discount)}` : '—'}</td>
+                    <td className="right num tone-error">{list.data.totals.balance ? money(list.data.totals.balance) : '—'}</td>
                     <td />
                   </tr>
                 </tfoot>

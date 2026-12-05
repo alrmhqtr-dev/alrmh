@@ -1,4 +1,4 @@
-import { AlertList, useAlerts } from '../alerts';
+import { AlertTable, useAlerts } from '../alerts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -72,9 +72,9 @@ export default function Home() {
       </PageHead>
 
       {alerts.data && alerts.data.count ? (
-        <div className="card pad stack" data-testid="home-alerts">
-          <div className="row spread"><h2>{t('Needs attention', 'يحتاج انتباهك')}</h2><span className="badge gold">{alerts.data.count}</span></div>
-          <AlertList a={alerts.data} />
+        <div className="card home-attention" data-testid="home-alerts">
+          <div className="row spread" style={{ padding: '14px 16px 8px' }}><h2>{t('Needs attention', 'يحتاج انتباهك')}</h2><span className="badge amber-badge">{alerts.data.count}</span></div>
+          <AlertTable a={alerts.data} />
         </div>
       ) : null}
 
@@ -84,7 +84,7 @@ export default function Home() {
         <div className="grid k4">
           <Stat label={t('Sales today', 'مبيعات اليوم')} value={money(ds.today.net)} sub={t(`${ds.today.count} sales · received ${money(ds.today.received)}`, `${ds.today.count} فاتورة · المقبوض ${money(ds.today.received)}`)} />
           <Stat label={t('This month', 'هذا الشهر')} value={money(ds.month.net)} sub={t(`${ds.month.count} sales · expenses ${money(ds.month.expenses)}`, `${ds.month.count} فاتورة · المصاريف ${money(ds.month.expenses)}`)} />
-          <Stat label={t('Customers owe', 'مستحق على العملاء')} value={money(ds.dues.amount)} sub={t(`${ds.dues.orders} orders with a balance`, `${ds.dues.orders} طلب بمبلغ متبقٍ`)} tone={ds.dues.amount > 0 ? 'gold' : undefined} />
+          <Stat label={t('Customers owe', 'مستحق على العملاء')} value={money(ds.dues.amount)} sub={t(`${ds.dues.orders} orders with a balance`, `${ds.dues.orders} طلب بمبلغ متبقٍ`)} tone={ds.dues.amount > 0 ? 'error' : undefined} />
           <Stat label={t('Owed to suppliers', 'مستحق للموردين')} value={money(ds.supplierDue)} sub={
             <Link to="/stock?low=1" className={ds.lowStock ? 'tone-error' : ''}>{t(`${ds.lowStock} items low on stock`, `${ds.lowStock} صنف منخفض المخزون`)}</Link>
           } />

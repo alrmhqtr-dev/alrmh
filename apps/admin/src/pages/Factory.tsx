@@ -39,7 +39,7 @@ export function FactoryInvoices() {
                   <td><StageBadge stage={o.stage} thobes /></td>
                   <td className="small">{date(o.created_at)}</td>
                   <td className={`small ${o.expected_delivery && o.expected_delivery < today && !['delivered', 'cancelled', 'ready'].includes(o.stage) ? 'tone-error strong' : ''}`}>{date(o.expected_delivery)}</td>
-                  <td className={`right num ${o.balance ? 'tone-gold' : 'muted'}`}>{o.balance ? money(o.balance) : '—'}</td>
+                  <td className={`right num ${o.balance ? 'tone-error strong' : 'muted'}`}>{o.balance ? money(o.balance) : '—'}</td>
                   <td className="right" onClick={(e) => e.stopPropagation()}>
                     <button className="btn sm secondary" data-testid={`factory-print-${o.number}`} onClick={() => openPrint(`order/${o.id}`)}><Printer size={14} /> {t('Thobe sheet (A4)', 'ورقة الثوب A4')}</button>
                   </td>
