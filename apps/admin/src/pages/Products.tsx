@@ -108,7 +108,7 @@ export default function Products() {
                         <button className="linklike" title={t('Stock history', 'حركة المخزون')} onClick={(e) => { e.stopPropagation(); setHistory(p); }}>
                           <span className={st !== undefined && st <= p.alert_qty ? 'tone-error strong' : ''}>{num(st ?? 0)}</span> <History size={12} />
                         </button>
-                      ) : <span className="muted">—</span>}
+                      ) : <span className="tone-error">{num(0)}</span>}
                       {canStock ? (
                         <button
                           className="btn sm secondary icon-add"

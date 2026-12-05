@@ -509,17 +509,17 @@ tfoot tr.total-row td.num { white-space: nowrap; }
 .attn-table { font-size: 13px; }
 .attn-table th { padding: 6px 12px; font-size: 11px; }
 .attn-table td { padding: 6px 12px; vertical-align: middle; }
-.attn-table tr.attn-group td { background: var(--subtle); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 7px 12px; }
+.attn-table tr.attn-group td { background: var(--canvas); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 7px 12px; }
 .attn-table tr.attn-group.tone-error td { color: var(--error); }
 .attn-table tr.attn-group.tone-amber td { color: #7a4a00; }
 .attn-table tr.attn-group.tone-ok td { color: var(--pay); }
-.attn-table tr.attn-error td { background: var(--error-soft); color: var(--error); }
+.attn-table tr.attn-error td { background: var(--canvas); color: var(--error); }
 .attn-table tr.attn-error td:first-child { box-shadow: inset 4px 0 0 var(--error); }
-.attn-table tr.attn-amber td { background: #fff4de; }
+.attn-table tr.attn-amber td { background: var(--canvas); }
 .attn-table tr.attn-amber td:first-child { box-shadow: inset 4px 0 0 #e0a43a; }
-.attn-table tr.attn-ok td { background: var(--pay-soft); }
+.attn-table tr.attn-ok td { background: var(--canvas); }
 .attn-table tr.attn-ok td:first-child { box-shadow: inset 4px 0 0 var(--pay); }
-.attn-table tr.click:hover td { filter: brightness(.97); }
+.attn-table tr.click:hover td { background: var(--page); }
 .attn-table tr.attn-error td .muted, .attn-table tr.attn-error td .small { color: #a3302f; }
 .attn-table .badge { font-size: 11px; padding: 2px 8px; }
 .badge.amber-badge { background: #fff4de; color: #7a4a00; border: 1px solid #f2c26b; }
@@ -538,3 +538,7 @@ th.tone-error { color: var(--error); }
 
 /* POS: an item's discount on its own row, under the item, across the line. */
 .cart-disc { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; padding: 4px 8px; border-radius: 8px; background: var(--pay-soft); }
+
+/* Needs attention on a white background: the coloured edge and group headings carry the highlight; the group heading gets a rule above it. */
+.attn-table tr.attn-group td { border-top: 1px solid var(--border); }
+.home-attention { background: var(--canvas); }

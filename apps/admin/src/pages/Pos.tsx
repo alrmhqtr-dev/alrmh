@@ -434,14 +434,15 @@ export default function Pos() {
               {products.length ? (
                 <div className="pos-items">
                   {products.map((p) => {
-                    const stock = p.stock ? Object.values(p.stock).reduce((a, b) => a + b, 0) : null;
+                    // No stock recorded (or not tracked) shows as 0, never blank.
+                    const stock = p.stock ? Object.values(p.stock).reduce((a, b) => a + b, 0) : 0;
                     return (
                       <button key={p.id} className="pos-item" data-testid={`pos-item-${p.sku}`} onClick={() => addProduct(p)}>
                         {p.image_url ? <img src={mediaUrl(p.image_url)} alt="" /> : <div className="ph" />}
                         <span className="strong small">{L(p)}</span>
                         <span className="row spread small">
                           <span className="num">{money(p.price)}</span>
-                          {stock !== null ? <span className={stock <= 0 ? 'tone-error' : 'muted'}>{num(stock)} {p.unit ?? ''}</span> : null}
+                          <span className={stock <= 0 ? 'tone-error' : 'muted'} data-testid={`pos-stock-${p.sku}`}>{num(stock)} {p.unit ?? ''}</span>
                         </span>
                       </button>
                     );
@@ -572,7 +573,7 @@ export default function Pos() {
               const left = sizeFor.stock ? sizeFor.stock[s] ?? 0 : null;
               return (
                 <button key={s} className="chip" data-testid={`size-${s}`} onClick={() => addProduct(sizeFor, s)} disabled={left !== null && left <= 0}>
-                  {s}{left !== null ? <span className="small muted"> · {num(left)}</span> : null}
+                  {s}<span className={`small ${(left ?? 0) <= 0 ? 'tone-error' : 'muted'}`}> · {num(left ?? 0)}</span>
                 </button>
               );
             })}

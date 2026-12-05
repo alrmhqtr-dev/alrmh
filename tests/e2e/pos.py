@@ -107,6 +107,12 @@ def counter(browser, lang, email, password):
 
     # ---- walk-in: scan, pay cash, change, receipt ----
     before = level()
+    # Products with no stock show 0, never a blank.
+    page.wait_for_selector('[data-testid^="pos-stock-"]', timeout=15000)
+    stock_txt = page.locator('[data-testid^="pos-stock-"]').all_inner_texts()
+    n_tiles = page.locator('[data-testid^="pos-item-"]').count()
+    check(f"{tag} every product on the POS shows its stock, 0 when there is none (never blank)",
+          n_tiles > 0 and len(stock_txt) == n_tiles and all(any(ch.isdigit() or ch in "٠١٢٣٤٥٦٧٨٩" for ch in x) for x in stock_txt), stock_txt[:8])
     page.fill('[data-testid="pos-search"]', SKU); page.press('[data-testid="pos-search"]', "Enter")
     page.wait_for_function("document.querySelector('[data-testid=cart-total]')?.textContent?.includes('120')", timeout=15000)
     if page.locator('[data-testid="line-discount-0"]').count():
@@ -337,8 +343,9 @@ def counter(browser, lang, email, password):
     due_fg = page.locator(f'[data-testid="sale-due-{tnum}"]').evaluate("e => getComputedStyle(e).color")
     heads = [h.strip().lower() for h in page.locator('[data-testid="sales-table"] thead th').all_inner_texts()]
     hs = [h.strip().lower() for h in page.locator('[data-testid="sales-table"] thead th').all_inner_texts()]
-    ti, di = next(i for i, h in enumerate(hs) if h in ("total", "الإجمالي")), next(i for i, h in enumerate(hs) if h in ("discount", "الخصم"))
-    check(f"{tag} the Sales list has a Discount column right after Total", di == ti + 1 and page.locator(f'[data-testid="sale-discount-{tnum}"]').count() == 1, hs)
+    si = next(i for i, h in enumerate(hs) if h in ("subtotal", "المجموع"))
+    check(f"{tag} the Sales list shows Subtotal, Discount and Total, in that order", hs[si:si + 3] in (["subtotal", "discount", "total"], ["المجموع", "الخصم", "الإجمالي"])
+          and page.locator(f'[data-testid="sale-subtotal-{tnum}"]').count() == 1 and page.locator(f'[data-testid="sale-total-{tnum}"]').count() == 1, hs)
     check(f"{tag} the Sales list shows the notes instead of Paid by, and the balance in red",
           "Pocket on the left" in notes_cell and "paid by" not in heads and "طريقة الدفع" not in heads and due_fg == "rgb(198, 40, 40)"
           and page.locator('[data-testid="sales-due"]').evaluate("e => getComputedStyle(e).color") == "rgb(198, 40, 40)", f"{notes_cell!r} {due_fg} {heads}")
@@ -562,11 +569,13 @@ def workshop(browser, lang):
     late_row = tbl.locator('[data-testid="attention-row-overdue"]', has_text=f"#{late['number']}")
     page.screenshot(path=f"{SHOTS}/home-attention-{lang}.png", full_page=True)
     digits_only = lambda x: "".join(ch for ch in x if ch.isdigit())
-    check(f"{tag} Home: Needs attention is a table with a row per order, the phone number, late rows red and due-tomorrow rows amber",
+    check(f"{tag} Home: Needs attention is a white table with a row per order and the phone number; late rows in red, due-tomorrow rows with an amber edge",
           tbl.count() == 1 and tomorrow_row.count() == 1 and late_row.count() == 1
           and digits_only(bell_phone)[-8:] in digits_only(tomorrow_row.inner_text())
-          and tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 244, 222)"
-          and late_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(253, 236, 236)"
+          and tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+          and late_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+          and "rgb(224, 164, 58)" in tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).boxShadow")
+          and late_row.locator("td").first.evaluate("e => getComputedStyle(e).color") == "rgb(198, 40, 40)"
           and page.locator('[data-testid="attention-overdue"]').count() == 1 and page.locator('[data-testid="attention-dueTomorrow"]').count() == 1,
           tomorrow_row.inner_text() if tomorrow_row.count() else tbl.inner_text()[:300])
     check(f"{tag} the bell's alerts show the phone number too", digits_only(bell_phone)[-8:] in digits_only(panel), panel[:200])

@@ -52,12 +52,12 @@ function value(row: any, c: Col) {
 
 type DayDetail = {
   day: string;
-  sales: { id: string; number: string; created_at: string; channel: string; stage: string; customer_name: string | null; phone: string | null; staff_name: string | null; total: number; discount: number; paid: number; balance: number; thobe_count: number }[];
+  sales: { id: string; number: string; created_at: string; channel: string; stage: string; customer_name: string | null; phone: string | null; staff_name: string | null; total: number; subtotal: number; discount: number; paid: number; balance: number; thobe_count: number }[];
   payments: { id: string; method: string; amount: number; completed_at: string; order_id: string | null; number: string | null; customer_name: string | null; earlier_sale: boolean; staff_name: string | null }[];
   byMethod: { method: string; count: number; amount: number }[];
   returns: { id: string; number: string; amount: number; method: string; created_at: string; order_id: string; order_number: string; staff_name: string | null }[];
   expenses: { id: string; number: string; amount: number; method: string; note: string | null; category_en: string | null; category_ar: string | null; staff_name: string | null }[];
-  totals: { count: number; net: number; discount: number; balance: number; received: number; returns: number; expenses: number };
+  totals: { count: number; net: number; subtotal: number; discount: number; balance: number; received: number; returns: number; expenses: number };
 };
 
 /** One day of the Daily sales report: its sales, the payments taken, returns and expenses. */
@@ -81,7 +81,7 @@ function DayDetailModal({ day, branch, onClose }: { day: string; branch: string;
             {x.sales.length ? (
               <div className="card table-wrap">
                 <table data-testid="day-sales">
-                  <thead><tr><th>#</th><th>{t('Time', 'الوقت')}</th><th>{t('Customer', 'العميل')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Paid', 'المدفوع')}</th><th className="right">{t('Due', 'المتبقي')}</th></tr></thead>
+                  <thead><tr><th>#</th><th>{t('Time', 'الوقت')}</th><th>{t('Customer', 'العميل')}</th><th>{t('Status', 'الحالة')}</th><th className="right">{t('Subtotal', 'المجموع')}</th><th className="right">{t('Discount', 'الخصم')}</th><th className="right">{t('Total', 'الإجمالي')}</th><th className="right">{t('Paid', 'المدفوع')}</th><th className="right tone-error">{t('Due', 'المتبقي')}</th></tr></thead>
                   <tbody>
                     {x.sales.map((o) => (
                       <tr key={o.id} className="click" onClick={() => open(o.id)} data-testid={`day-sale-${o.number}`}>
@@ -89,15 +89,16 @@ function DayDetailModal({ day, branch, onClose }: { day: string; branch: string;
                         <td className="small">{time(o.created_at)}</td>
                         <td>{o.customer_name ?? <span className="muted">{t('Walk-in', 'زبون عابر')}</span>}<div className="small muted num">{o.phone ? phone(o.phone) : ''}</div></td>
                         <td><StageBadge stage={o.stage} thobes={o.thobe_count > 0} channel={o.channel} /></td>
-                        <td className="right num">{money(o.total)}</td>
+                        <td className="right num">{money(o.subtotal)}</td>
                         <td className="right num tone-ok">{o.discount ? `−${money(o.discount)}` : '—'}</td>
+                        <td className="right num strong">{money(o.total)}</td>
                         <td className="right num">{money(o.paid)}</td>
                         <td className={`right num tone-error ${o.balance ? 'strong' : ''}`}>{o.balance ? money(o.balance) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="total-row"><td colSpan={4}>{t('Total', 'الإجمالي')}</td><td className="right num">{money(x.totals.net)}</td><td className="right num tone-ok">{x.totals.discount ? `−${money(x.totals.discount)}` : '—'}</td><td className="right num">{money(x.sales.reduce((a, o) => a + o.paid, 0))}</td><td className="right num">{x.totals.balance ? money(x.totals.balance) : '—'}</td></tr>
+                    <tr className="total-row"><td colSpan={4}>{t('Total', 'الإجمالي')}</td><td className="right num">{money(x.totals.subtotal)}</td><td className="right num tone-ok">{x.totals.discount ? `−${money(x.totals.discount)}` : '—'}</td><td className="right num">{money(x.totals.net)}</td><td className="right num">{money(x.sales.reduce((a, o) => a + o.paid, 0))}</td><td className="right num tone-error">{x.totals.balance ? money(x.totals.balance) : '—'}</td></tr>
                   </tfoot>
                 </table>
               </div>
@@ -216,7 +217,7 @@ export default function Reports() {
           <Loading />
         ) : r.data.rows.length ? (
           <table data-testid="report-table">
-            <thead><tr>{r.data.columns.map((c) => <th key={c.key} className={numeric(c) ? 'right' : ''}>{t(c.en, c.ar)}</th>)}</tr></thead>
+            <thead><tr>{r.data.columns.map((c) => <th key={c.key} className={`${numeric(c) ? 'right' : ''} ${c.key === 'due' ? 'tone-error' : ''}`}>{t(c.en, c.ar)}</th>)}</tr></thead>
             <tbody>
               {r.data.rows.map((row, i) => (
                 <tr
@@ -227,13 +228,13 @@ export default function Reports() {
                   title={name === 'sales-daily' ? t('See the day in detail', 'عرض تفاصيل اليوم') : undefined}
                 >
                   {r.data!.columns.map((c, k) => (
-                    <td key={c.key} className={`${numeric(c) || (c.key === 'value') ? 'right num' : ''} ${k === 0 ? 'strong' : ''} ${typeof row[c.key] === 'number' && row[c.key] < 0 && (c.type === 'money' || c.key === 'value') ? 'tone-error' : ''}`}>{value(row, c)}</td>
+                    <td key={c.key} className={`${numeric(c) || (c.key === 'value') ? 'right num' : ''} ${c.key === 'due' ? 'tone-error' : ''} ${k === 0 ? 'strong' : ''} ${typeof row[c.key] === 'number' && row[c.key] < 0 && (c.type === 'money' || c.key === 'value') ? 'tone-error' : ''}`}>{value(row, c)}</td>
                   ))}
                 </tr>
               ))}
               {r.data.totals ? (
                 <tr className="totals-row">
-                  {r.data.columns.map((c, k) => <td key={c.key} className={numeric(c) ? 'right num' : ''}>{k === 0 ? t('Total', 'الإجمالي') : r.data!.totals![c.key] !== undefined ? value(r.data!.totals, c) : ''}</td>)}
+                  {r.data.columns.map((c, k) => <td key={c.key} className={`${numeric(c) ? 'right num' : ''} ${c.key === 'due' ? 'tone-error' : ''}`}>{k === 0 ? t('Total', 'الإجمالي') : r.data!.totals![c.key] !== undefined ? value(r.data!.totals, c) : ''}</td>)}
                 </tr>
               ) : null}
             </tbody>

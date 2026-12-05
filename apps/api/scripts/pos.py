@@ -301,8 +301,10 @@ check("reports: a day in detail matches its Daily sales row", day["totals"]["cou
 sb = call("GET", f"/admin/reports/sales-by-branch?from={today}&to={today}", token=owner)[1]
 sl = call("GET", f"/admin/sales?from={today}&to={today}", token=owner)[1]
 keys = [c["key"] for c in sb["columns"]]
-check("reports: sales by branch has Discounts right after Net sales, and the Sales list's discounts add up the same",
-      keys.index("discount") == keys.index("net") + 1 and abs(sb["totals"]["discount"] - daily["discount"]) < 0.01
+check("reports: sales by branch shows Subtotal, Discounts and Total in that order; the Sales list's discounts add up the same; subtotal − discounts = total on a counter sale",
+      keys.index("discount") == keys.index("subtotal") + 1 and keys.index("net") == keys.index("discount") + 1 and abs(sb["totals"]["discount"] - daily["discount"]) < 0.01
+      and daily["subtotal"] >= daily["net"] - 0.01
+      and all(abs(r["gross"] - r["discount_total"] - r["total"]) < 0.01 for r in sl["rows"] if r["channel"] == "pos" and not r.get("points_used"))
       and abs(sl["totals"]["discount"] - daily["discount"]) < 0.01 and all("discount_total" in r for r in sl["rows"]), (sb["totals"].get("discount"), sl["totals"].get("discount"), daily["discount"]))
 s, _, _ = call("GET", f"/admin/reports/sales-daily/{today}", token=cashier)
 check("reports: a day in detail needs the reports permission", s == 403, s)

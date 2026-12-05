@@ -80,6 +80,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
          select d.day,
                 (select count(*)::int from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as count,
                 (select coalesce(sum(o.total),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as net,
+                (select coalesce(sum(coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as subtotal,
                 (select coalesce(sum(o.discount + (select coalesce(sum(i.discount),0) from order_items i where i.order_id = o.id)),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as discount,
                 (select coalesce(sum(p.amount),0)::float from payments p left join orders o on o.id = p.order_id left join appointments a on a.id = p.appointment_id
                   where p.status = 'paid' and ${qDate('p.completed_at')} = d.day and ($3::uuid is null or coalesce(o.branch_id, a.branch_id) = $3)) as received,
@@ -92,14 +93,15 @@ async function build(name: string, from: string, to: string, branch: string | nu
         columns: [
           { key: 'day', en: 'Date', ar: 'التاريخ', type: 'date' },
           { key: 'count', en: 'Number of sales', ar: 'عدد المبيعات', type: 'int' },
-          { key: 'net', en: 'Net sales', ar: 'صافي المبيعات', type: 'money' },
+          { key: 'subtotal', en: 'Subtotal', ar: 'المجموع', type: 'money' },
           { key: 'discount', en: 'Discounts', ar: 'الخصومات', type: 'money' },
+          { key: 'net', en: 'Total', ar: 'الإجمالي', type: 'money' },
           { key: 'received', en: 'Payments received', ar: 'المقبوضات', type: 'money' },
           { key: 'returns', en: 'Returns', ar: 'المرتجعات', type: 'money' },
           { key: 'expenses', en: 'Expenses', ar: 'المصاريف', type: 'money' },
         ],
         rows,
-        totals: totalsFor(rows, ['count', 'net', 'discount', 'received', 'returns', 'expenses']),
+        totals: totalsFor(rows, ['count', 'subtotal', 'net', 'discount', 'received', 'returns', 'expenses']),
       };
     }
     case 'sales-by-branch':
@@ -115,6 +117,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
       const rows = await db.many(
         `select ${group.sel}, count(*)::int as count, coalesce(sum(o.total),0)::float as net,
                 coalesce(sum((o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))),0)::float as discount,
+                coalesce(sum(coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)),0)::float as subtotal,
                 coalesce(sum((select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid')),0)::float as paid,
                 coalesce(sum(${BALANCE_SQL}),0)::float as due
            from orders o left join branches b on b.id = o.branch_id left join staff_users u on u.id = o.placed_by_staff_id
@@ -126,12 +129,13 @@ async function build(name: string, from: string, to: string, branch: string | nu
         { key: 'name', en: name === 'staff' ? 'Staff' : name === 'groups' ? 'Customer group' : name === 'sales-by-channel' ? 'Channel' : 'Branch', ar: name === 'staff' ? 'الموظف' : name === 'groups' ? 'مجموعة العملاء' : name === 'sales-by-channel' ? 'القناة' : 'الفرع' },
         ...(name === 'groups' ? [{ key: 'customers', en: 'Customers', ar: 'العملاء', type: 'int' } as Col] : []),
         { key: 'count', en: 'Number of sales', ar: 'عدد المبيعات', type: 'int' },
-        { key: 'net', en: 'Net sales', ar: 'صافي المبيعات', type: 'money' },
+        { key: 'subtotal', en: 'Subtotal', ar: 'المجموع', type: 'money' },
         { key: 'discount', en: 'Discounts', ar: 'الخصومات', type: 'money' },
+        { key: 'net', en: 'Total', ar: 'الإجمالي', type: 'money' },
         { key: 'paid', en: 'Paid', ar: 'المدفوع', type: 'money' },
         { key: 'due', en: 'Due', ar: 'المتبقي', type: 'money' },
       ];
-      return { columns: cols, rows, totals: totalsFor(rows, ['count', 'net', 'discount', 'paid', 'due']) };
+      return { columns: cols, rows, totals: totalsFor(rows, ['count', 'subtotal', 'net', 'discount', 'paid', 'due']) };
     }
     case 'products': {
       const rows = await db.many(
@@ -569,6 +573,7 @@ export class ReportsController {
         `select o.id, o.number, o.created_at, o.channel, o.stage, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
                 br.name_en as branch_en, br.name_ar as branch_ar, u.name as staff_name, o.total::float as total,
                 (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount,
+                coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)::float as subtotal,
                 ${PAID_SQL}::float as paid, ${BALANCE_SQL}::float as balance,
                 (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count
            from orders o left join customers c on c.id = o.customer_id left join branches br on br.id = o.branch_id left join staff_users u on u.id = o.placed_by_staff_id
@@ -616,6 +621,7 @@ export class ReportsController {
       totals: {
         count: sales.length,
         net: sum(sales, 'total'),
+        subtotal: sum(sales, 'subtotal'),
         discount: sum(sales, 'discount'),
         balance: sum(sales, 'balance'),
         received: sum(payments, 'amount'),
