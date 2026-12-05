@@ -39,7 +39,7 @@ export const uuidOrNull = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{
 
 const SALE_ROW = `
   o.id, o.number, o.channel, o.stage, o.created_at, o.paid_at, o.total::float as total, o.subtotal::float as subtotal, o.discount::float as discount,
-  o.tax::float as tax, o.points_used, o.expected_delivery, o.branch_id, b.name_en as branch_en, b.name_ar as branch_ar,
+  o.tax::float as tax, o.points_used, o.expected_delivery, o.urgent, o.branch_id, b.name_en as branch_en, b.name_ar as branch_ar,
   o.customer_id, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
   u.name as staff_name,
   coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
@@ -226,8 +226,8 @@ export class PosController {
       const order = await db.one(
         `insert into orders (number, customer_id, stage, subtotal, delivery_fee, discount, discount_label, total, address, points_to_earn, points_used,
                              expected_delivery, paid_at, placed_by_staff_id, channel, branch_id, walk_in_name, walk_in_phone,
-                             tax, notes, register_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pos',$15,$16,$17,$18,$19,$20) returning id, number, receipt_token`,
+                             tax, notes, register_id, urgent)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pos',$15,$16,$17,$18,$19,$20,$21) returning id, number, receipt_token`,
         [
           number,
           q.customer?.id ?? null,
@@ -250,6 +250,7 @@ export class PosController {
           q.tax,
           body.sale.notes ? String(body.sale.notes).slice(0, 2000) : null,
           register?.id ?? null,
+          q.urgent,
         ],
         c,
       );

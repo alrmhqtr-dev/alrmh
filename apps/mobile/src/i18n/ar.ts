@@ -606,6 +606,7 @@ export const ar: Record<StringKey, string> = {
   'rewards.toNext': "باقي {pts} نقطة للوصول إلى فئة «{tier}»",
   'rewards.topTier': "أنت في أعلى فئة لدينا",
   'rewards.perThobe': "كل ثوب",
+  'rewards.perThobeRule': '+{long} نقطة ({from} م فأكثر) · +{short}',
   'rewards.perProduct': "كل منتج",
   'rewards.cardNote': "تُضاف النقاط عند توصيل الطلب. استخدمها عند الدفع: النقطة الواحدة = 1 ر.ق. تنتهي صلاحيتها بعد {months} شهرًا من كسبها.",
   'home.tierLine': "عضو في فئة «{tier}»",

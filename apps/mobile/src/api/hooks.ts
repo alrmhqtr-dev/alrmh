@@ -38,7 +38,7 @@ export type Catalogue = {
     appointment_fee: number;
     lead_working_days: number;
     measurements_valid_months: number;
-    points: { expiry_months: number; warn_days: number };
+    points: { expiry_months: number; warn_days: number; thobe_long?: number; thobe_short?: number; thobe_long_from_m?: number };
     support: { whatsapp: string; phone: string };
   };
   tiers: Tier[];
@@ -202,6 +202,14 @@ export const useOrder = (id: string, live = false) =>
 export const useAppointments = () => useQuery({ queryKey: ['appointments'], queryFn: () => api<Appointment[]>('/appointments'), ...authed() });
 export const useRewards = () => useQuery({ queryKey: ['rewards'], queryFn: () => api<Rewards>('/rewards'), ...authed() });
 /** The points rates to show: the customer's own tier, or the starting tier for guests. */
+/** Points one thobe earns, by its cloth length (set in the admin: Fees & rules). */
+export function useThobePoints() {
+  const cat = useCatalogue();
+  const p = cat.data?.settings.points;
+  return (metres: number | null | undefined) =>
+    !p || p.thobe_long === undefined ? 0 : Number(metres ?? 0) >= (p.thobe_long_from_m ?? 3) ? p.thobe_long : p.thobe_short ?? 0;
+}
+
 export function usePointRates(): Tier | undefined {
   const { signedIn } = useSession();
   const rewards = useRewards();

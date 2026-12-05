@@ -33,7 +33,7 @@ export function FactoryInvoices() {
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id} className={`click ${o.expected_delivery && o.expected_delivery < today && !['delivered', 'cancelled', 'ready'].includes(o.stage) ? 'late' : ''}`} onClick={() => nav(`/orders/${o.id}`)}>
-                  <td className="strong">#{o.number}</td>
+                  <td className="strong">#{o.number} {o.urgent ? <span className="badge urgent" data-testid="urgent-badge">{t('Urgent', 'مستعجل')}</span> : null}</td>
                   <td>{o.customer_name}<div className="small muted num">{phone(o.phone)}</div></td>
                   <td className="num">{o.thobe_count}</td>
                   <td><StageBadge stage={o.stage} thobes /></td>

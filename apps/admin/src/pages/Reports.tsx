@@ -110,7 +110,7 @@ function DayDetailModal({ day, branch, onClose }: { day: string; branch: string;
             {x.payments.length ? (
               <>
                 <div className="row wrap" style={{ gap: 6 }} data-testid="day-methods">
-                  {x.byMethod.map((m) => <span key={m.method} className="badge outline">{methodLabel(m.method)} · {m.count} · <b className="num">{money(m.amount)}</b></span>)}
+                  {x.byMethod.map((m) => <div key={m.method} className="method-total"><span className="small secondary">{methodLabel(m.method)} · {m.count}</span><b className="num">{money(m.amount)}</b></div>)}
                 </div>
                 <div className="card table-wrap">
                   <table data-testid="day-payments">

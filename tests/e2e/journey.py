@@ -182,12 +182,14 @@ def journey(browser, lang, method, phone, name, reorder):
     n = sql(f"select count(*) from notifications where customer_id = '{cid}'")
     check(f"{tag}: every step reached the customer's notifications ({n})", int(n) >= 7, n)
 
-    pts = silver["points_per_thobe"] * 2
+    rule = cat["settings"]["points"]
+    each = rule["thobe_long"] if 3.75 >= rule["thobe_long_from_m"] else rule["thobe_short"]
+    pts = each * 2
     page.goto(APP + "/rewards"); vis(page, '[data-testid="rewards-balance"]').wait_for(timeout=20000); page.wait_for_timeout(800)
     bal = vis(page, '[data-testid="rewards-balance"]').inner_text().strip()
     tier = vis(page, '[data-testid="tier-name"]').inner_text().strip()
     nxt = vis(page, '[data-testid="tier-next"]').inner_text()
-    check(f"{tag}: Silver earns {silver['points_per_thobe']} points a thobe ({pts}); the card shows the way to Gold",
+    check(f"{tag}: a 3.75 m thobe earns {each} points ({pts} for two); the card shows the way to Gold",
           bal.replace(",", "") == str(pts) and tier == silver[f"name_{lang}"] and gold[f"name_{lang}"] in nxt, f"{bal} {tier} {nxt}")
     page.screenshot(path=f"{SHOTS}/full-rewards-{lang}.png", full_page=True)
 

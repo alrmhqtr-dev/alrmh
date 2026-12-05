@@ -23,6 +23,7 @@ export type OrderRow = {
   next_appointment: string | null;
   channel: string;
   balance: number;
+  urgent?: boolean;
   done_at?: string | null;
 };
 
@@ -126,7 +127,7 @@ export default function Orders() {
           return (
             <tr key={o.id} className={`click ${late ? 'late' : ''}`} data-testid={`${done ? 'done' : 'row'}-${o.number}`} onClick={() => nav(`/orders/${o.id}`)}>
               <td>
-                <Link to={`/orders/${o.id}`} className="strong num" onClick={(e) => e.stopPropagation()}>#{o.number}</Link>
+                <Link to={`/orders/${o.id}`} className="strong num" onClick={(e) => e.stopPropagation()}>#{o.number}</Link> {o.urgent ? <span className="badge urgent" data-testid="urgent-badge">{t('Urgent', 'مستعجل')}</span> : null}
                 <div className="small muted">{date(o.created_at)}</div>
               </td>
               <td>

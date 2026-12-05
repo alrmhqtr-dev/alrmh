@@ -52,6 +52,7 @@ type Quote = {
   tax: number;
   hasThobes: boolean;
   expectedDelivery: string | null;
+  urgent?: boolean;
   stockError: { code: string; item?: string; size?: string; available?: number } | null;
   /** Per line: more asked for than is in stock (null when there's enough). */
   lineStock?: ({ available: number; needed: number; unit: string } | null)[];
@@ -190,6 +191,8 @@ export default function Pos() {
   const [lines, setLines] = useState<Line[]>([]);
   const [points, setPoints] = useState('');
   const [notes, setNotes] = useState('');
+  // Urgent (مستعجل): the thobes are ready in the urgent number of days (Fees & rules).
+  const [urgent, setUrgent] = useState(false);
   const [deliver, setDeliver] = useState('');
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<SaleResult | null>(null);
@@ -247,8 +250,9 @@ export default function Pos() {
       points: customer && Number(points) > 0 ? Math.trunc(Number(points)) : 0,
       notes: notes || null,
       deliveryAddressId: customer && deliver ? deliver : null,
+      urgent,
     }),
-    [branchId, customer, walkIn, lines, points, notes, deliver],
+    [branchId, customer, walkIn, lines, points, notes, deliver, urgent],
   );
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -275,6 +279,7 @@ export default function Pos() {
     setWalkIn({ name: '', phone: '' });
     setPoints('');
     setNotes('');
+    setUrgent(false);
     setDeliver('');
     setDone(null);
     setDraftId(null);
@@ -543,7 +548,14 @@ export default function Pos() {
                 {q.pointsUsed ? <div className="sum-row"><span className="secondary">{t('Points', 'النقاط')}</span><span>−{money(q.pointsUsed)}</span></div> : null}
                 <div className="sum-row total"><span>{t('Total', 'الإجمالي')}</span><span data-testid="cart-total">{money(q.total)}</span></div>
                 {q.tax ? <div className="sum-row small muted"><span>{t('Includes tax', 'شامل الضريبة')}</span><span>{money(q.tax)}</span></div> : null}
-                {q.expectedDelivery ? <div className="small muted">{t('Thobes ready by', 'الثياب جاهزة في')} {date(q.expectedDelivery)}</div> : null}
+                {q.hasThobes ? (
+                  <div className="row spread urgent-row">
+                    <label className={`check urgent-check ${urgent ? 'on' : ''}`}>
+                      <input type="checkbox" data-testid="pos-urgent" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> {t('Urgent', 'مستعجل')}
+                    </label>
+                    {q.expectedDelivery ? <span className={`small ${urgent ? 'tone-error strong' : 'muted'}`} data-testid="ready-by">{t('Thobes ready by', 'الثياب جاهزة في')} {date(q.expectedDelivery)}</span> : null}
+                  </div>
+                ) : null}
                 {customer && q.pointsToEarn ? <div className="small muted">{t(`Earns ${q.pointsToEarn} points`, `يكسب ${q.pointsToEarn} نقطة`)}</div> : null}
               </div>
             ) : null}

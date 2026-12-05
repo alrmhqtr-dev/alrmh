@@ -9,9 +9,12 @@ export type Settings = {
   /** Booking a measurement appointment from the app ("New order"); 0 books it free. */
   appointment_fee: number;
   lead_working_days: number;
+  /** Urgent thobe orders (مستعجل), marked at the counter, are ready in this many working days. */
+  urgent_working_days: number;
   measurements_valid_months: number;
   voucher_valid_days: number;
-  points: { expiry_months: number; warn_days: number };
+  /** Thobe points go by the cloth length: `thobe_long` points at `thobe_long_from_m` metres or more, else `thobe_short`. */
+  points: { expiry_months: number; warn_days: number; thobe_long: number; thobe_short: number; thobe_long_from_m: number };
   /** Home visits are booked into fixed windows (minutes after midnight, Doha time); capacity is visits per window. */
   home_visit: { windows: { start: number; end: number }[]; capacity: number; closed_weekdays: number[] };
   /** Reminders about thobe orders: staff alerts the day before they are due, and a customer nudge after they wait this many days. */
@@ -33,10 +36,11 @@ export const DEFAULT_SETTINGS: Settings = {
   delivery_fee: 25,
   home_visit_fee: 50,
   appointment_fee: 70,
-  lead_working_days: 7,
+  lead_working_days: 3,
+  urgent_working_days: 1,
   measurements_valid_months: 12,
   voucher_valid_days: 30,
-  points: { expiry_months: 12, warn_days: 30 },
+  points: { expiry_months: 12, warn_days: 30, thobe_long: 15, thobe_short: 10, thobe_long_from_m: 3 },
   home_visit: { windows: [{ start: 540, end: 780 }, { start: 960, end: 1140 }, { start: 1140, end: 1320 }], capacity: 1, closed_weekdays: [5] },
   pickup: { remind_after_days: 3 },
   support: { whatsapp: '+97455550000', phone: '+97444440000' },
@@ -66,6 +70,10 @@ export async function getSettings(client: Queryable = db.pool): Promise<Settings
 }
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Points one thobe earns: by its cloth length (Fees & rules → Points rules). */
+export const thobePoints = (metres: number | null | undefined, s: Pick<Settings, 'points'>) =>
+  Number(metres ?? 0) >= s.points.thobe_long_from_m ? s.points.thobe_long : s.points.thobe_short;
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export const newToken = () => randomBytes(32).toString('base64url');

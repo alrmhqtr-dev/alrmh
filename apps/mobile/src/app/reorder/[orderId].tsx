@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Info, Pencil, Star } from 'lucide-react-native';
 import { useLocale } from '@/i18n';
 import { api } from '@/api/client';
-import { useCatalogue, useFamily, useOrder, usePointRates } from '@/api/hooks';
+import { useCatalogue, useFamily, useOrder, usePointRates, useThobePoints } from '@/api/hooks';
 import { errorText } from '@/lib/errors';
 import { Button, Card, Chip, Divider, Loading, Note, Pill, Stepper, Text, Touch } from '@/ui/primitives';
 import { BottomBar, Header, Screen } from '@/ui/layout';
@@ -27,6 +27,7 @@ export default function Reorder() {
   const order = useOrder(orderId);
   const family = useFamily();
   const rates = usePointRates();
+  const ptsFor = useThobePoints();
   const [lines, setLines] = useState<Line[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export default function Reorder() {
     return x ? Math.round((l.metres ? l.metres * x.price_per_metre : x.price) * 100) / 100 : 0;
   };
   const total = chosen.reduce((a, l) => a + priceOf(l) * l.qty, 0);
-  const pts = (rates?.points_per_thobe ?? 0) * count;
+  const pts = chosen.reduce((a, l) => a + ptsFor(l.metres ?? fabricOf(l)?.metres) * l.qty, 0);
   const unavailable = chosen.some((l) => !fabricOf(l) || !collarOf(l));
   const cuffs = cat.data.cuffs ?? [];
   const cuffOf = (l: Line) => cuffs.find((x) => x.id === l.cuffId);

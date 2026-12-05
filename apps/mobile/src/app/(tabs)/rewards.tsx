@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Award, Gift, ShoppingBag, Shirt } from 'lucide-react-native';
 import { useLocale } from '@/i18n';
 import { useSession } from '@/state/session';
-import { useRewards } from '@/api/hooks';
+import { useCatalogue, useRewards, useThobePoints } from '@/api/hooks';
 import { Button, EmptyState, ErrorState, Icon, Loading, Text } from '@/ui/primitives';
 import { Screen } from '@/ui/layout';
 import { colors, radius } from '@/theme/tokens';
@@ -15,6 +15,9 @@ export default function Rewards() {
   const qc = useQueryClient();
   const { signedIn } = useSession();
   const rewards = useRewards();
+
+  const ptsFor = useThobePoints();
+  const cat = useCatalogue();
 
   if (!signedIn)
     return (
@@ -83,7 +86,7 @@ export default function Rewards() {
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {[
-              { icon: Shirt, label: t('rewards.perThobe'), value: r.tier.points_per_thobe },
+              { icon: Shirt, label: t('rewards.perThobe'), value: ptsFor(99) },
               { icon: ShoppingBag, label: t('rewards.perProduct'), value: r.tier.points_per_product },
             ].map((x) => (
               <View key={x.label} style={{ flex: 1, backgroundColor: colors.inverseSoft, borderRadius: radius.md, padding: 12, gap: 6 }}>
@@ -92,7 +95,7 @@ export default function Rewards() {
                   {x.label}
                 </Text>
                 <Text variant="bodyStrong" color={colors.textInverse}>
-                  {`+${f.num(x.value)} ${t('rewards.pts')}`}
+                  {x.icon === Shirt ? t('rewards.perThobeRule', { long: f.num(ptsFor(99)), short: f.num(ptsFor(0)), from: f.num(Number(cat.data?.settings.points.thobe_long_from_m ?? 3)) }) : `+${f.num(x.value)} ${t('rewards.pts')}`}
                 </Text>
               </View>
             ))}

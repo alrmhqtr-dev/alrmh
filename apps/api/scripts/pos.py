@@ -116,6 +116,24 @@ check("deposit: balance paid after it was collected", s == 201 and r["balance"] 
 pts = int(sql(f"select coalesce(sum(points),0) from points_ledger where customer_id = '{cust['id']}'"))
 check("deposit: points earned once the balance is paid", pts == q["pointsToEarn"] and pts > 0, pts)
 
+# ---- thobe points by cloth length; urgent thobes ----
+st = call("GET", "/admin/settings", token=owner)[1]
+check("settings: thobe points 15 at 3 m or more, 10 below; ready in 3 working days, urgent in 1",
+      (st["points"]["thobe_long"], st["points"]["thobe_short"], st["points"]["thobe_long_from_m"], st["lead_working_days"], st["urgent_working_days"]) == (15, 10, 3, 3, 1), st.get("points"))
+def thobe_q(metres, qty=1, urgent=False):
+    return call("POST", "/admin/pos/quote", {**thobe, "urgent": urgent, "lines": [{**thobe["lines"][0], "metres": metres, "qty": qty}]}, cashier)[1]
+check("points: a thobe of 3 m or more earns 15, under 3 m earns 10 (per thobe)",
+      thobe_q(3)["pointsToEarn"] == 15 and thobe_q(2.5)["pointsToEarn"] == 10 and thobe_q(3.5, 2)["pointsToEarn"] == 30, (thobe_q(3)["pointsToEarn"], thobe_q(2.5)["pointsToEarn"]))
+call("PATCH", "/admin/settings", {"points": {"thobe_long": 20, "thobe_short": 8, "thobe_long_from_m": 3.5}}, owner)
+check("points: the rule is set in Fees & rules", thobe_q(3.5)["pointsToEarn"] == 20 and thobe_q(3)["pointsToEarn"] == 8)
+call("PATCH", "/admin/settings", {"points": {"thobe_long": 15, "thobe_short": 10, "thobe_long_from_m": 3}}, owner)
+qn, qu = thobe_q(3.5), thobe_q(3.5, urgent=True)
+check("urgent: an urgent thobe is ready sooner (1 working day instead of 3)", qu["urgent"] is True and qn["urgent"] is False and qu["expectedDelivery"] < qn["expectedDelivery"], (qn["expectedDelivery"], qu["expectedDelivery"]))
+call("POST", "/admin/stock/adjustments", {"branchId": b1, "lines": [{"kind": "fabric", "id": fab["id"], "qty": 10}]}, owner)
+s_, u, _ = call("POST", "/admin/pos/sales", {"sale": {**thobe, "urgent": True}, "payments": [{"method": "cash", "amount": 10}]}, cashier)
+check("urgent: the order is saved as urgent, with the earlier date", s_ == 201 and sql(f"select urgent || ':' || expected_delivery from orders where id = '{u['orderId']}'") == f"true:{qu['expectedDelivery']}",
+      sql(f"select urgent || ':' || expected_delivery from orders where id = '{u.get('orderId')}'"))
+
 # ---- refunds and the balance ----
 # A refund without a return (Record refund) puts the money back on the balance; it can be taken again.
 s, r, _ = call("POST", f"/admin/orders/{t['orderId']}/refunds", {"amount": 100, "method": "card"}, owner)

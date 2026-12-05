@@ -6,6 +6,7 @@ import { api, errorMessage } from './lib/api';
 import { RELATION, money, num } from './lib/format';
 import { L, t } from './lib/i18n';
 import { Field, Input, Modal, Select, TextArea, useToast, confirmDelete } from './ui';
+import { thobePoints, type PointsRule } from './lib/points';
 import { ClothSelect, MetresInput, cleanNotes, drawnStyles, thobePrice, validMetres, type Cloth, type Style } from './thobe-options';
 import { styleNotesOf } from './measure';
 
@@ -48,6 +49,7 @@ export function PlaceOrderModal({
   const navigate = useNavigate();
   const cat = useQuery({ queryKey: ['catalogue'], queryFn: () => api<Catalogue>('/catalogue') });
   const cust = useQuery({ queryKey: ['customer', customerId], queryFn: () => api<Customer>(`/customers/${customerId}`) });
+  const rule = useQuery({ queryKey: ['settings'], queryFn: () => api<{ points: PointsRule }>('/settings') }).data?.points;
   const branches = useQuery({ queryKey: ['branches'], queryFn: () => api<{ id: string; name_en: string; name_ar: string; active: boolean }[]>('/branches') });
   const [member, setMember] = useState(memberId ?? '');
   const [lines, setLines] = useState<Line[]>([blank()]);
@@ -64,7 +66,7 @@ export function PlaceOrderModal({
   const subtotal = Math.round(lines.reduce((a, l) => a + thobePrice(fabrics.find((f) => f.id === l.fabricId), l.metres) * (Number(l.qty) || 0), 0) * 100) / 100;
   const total = subtotal;
   const thobes = lines.reduce((a, l) => a + (Number(l.qty) || 0), 0);
-  const pts = thobes * (cust.data?.tier.tier.points_per_thobe ?? 0);
+  const pts = lines.reduce((a, l) => a + (Number(l.qty) || 0) * thobePoints(l.metres, rule), 0);
   const complete = lines.every((l) => l.fabricId && validMetres(l.metres) && Number(l.qty) >= 1) && memberId_ && branchId_;
   const member_ = useMemo(() => cust.data?.family.find((f) => f.id === memberId_), [cust.data, memberId_]);
 
@@ -120,7 +122,7 @@ export function PlaceOrderModal({
           </Select>
         </Field>
         <Field label={t('Tier', 'الفئة')}>
-          <Input disabled value={cust.data ? `${L(cust.data.tier.tier)} · ${cust.data.tier.tier.points_per_thobe} ${t('pts per thobe', 'نقطة لكل ثوب')}` : ''} />
+          <Input disabled value={cust.data ? `${L(cust.data.tier.tier)} · ${rule ? t(`${rule.thobe_long} pts a thobe (${rule.thobe_long_from_m} m+), ${rule.thobe_short} below`, `${rule.thobe_long} نقطة للثوب (${rule.thobe_long_from_m} م فأكثر)، ${rule.thobe_short} لأقل`) : ''}` : ''} />
         </Field>
       </div>
       {member_ && !member_.latest ? <div className="note">{t(`No measurements saved for ${member_.name} yet. Record them first so the workshop has them.`, `لا توجد مقاسات محفوظة لـ ${member_.name}. سجّلها أولًا لتصل للورشة.`)}</div> : null}

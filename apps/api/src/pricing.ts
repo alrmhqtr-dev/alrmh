@@ -1,5 +1,5 @@
 import { db, type Queryable } from './db.js';
-import { expirePoints, getSettings, pointsBalance, round2, tierStatus, type Tier } from './lib.js';
+import { expirePoints, getSettings, pointsBalance, round2, thobePoints, tierStatus, type Tier } from './lib.js';
 import { activeDiscounts, groupPercent, taxInside, unitDiscount } from './pos.js';
 
 /** usePoints: spend the customer's points on this order, 1 point = QAR 1, up to the amount due. */
@@ -30,6 +30,7 @@ export async function basketLines(customerId: string, client: Queryable = db.poo
     db.many('select id, name_en, name_ar, image_url from cuffs', [], client),
   ]);
   const byId = (list: any[], id: string) => list.find((x) => x.id === id);
+  const settings = await getSettings(client);
   // The same automatic discounts as the counter (rules for the app, and the customer's group).
   const rules = await activeDiscounts('app', null, client);
   const gp = await groupPercent(customerId, client);
@@ -71,7 +72,7 @@ export async function basketLines(customerId: string, client: Queryable = db.poo
       unitCost: round2((fabricRow?.cost ?? 0) * metres),
       tax: taxInside(line, fabricRow?.tax ?? 0),
       lineTotal: line,
-      points: t.points_per_thobe * r.qty,
+      points: thobePoints(metres, settings) * r.qty,
       thobe: {
         collar: byId(collars, r.thobe.collarId),
         cuff: r.thobe.cuffId ? byId(cuffs, r.thobe.cuffId) ?? null : null,

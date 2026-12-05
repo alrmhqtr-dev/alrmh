@@ -219,6 +219,7 @@ function ThobeSheet({ r, biz, options, mode = 'order' }: { r: any; biz: Biz; opt
         </div>
         <div style={{ textAlign: 'end' }}>
           <div className="strong" style={{ fontSize: 22 }}>{measure ? t('Measurements', 'المقاسات') : t('Thobe sheet', 'ورقة الثوب')}{r.number ? ` #${r.number}` : ''}</div>
+          {!measure && r.urgent ? <div className="sheet-urgent" data-testid="sheet-urgent">{t('URGENT', 'مستعجل')}</div> : null}
           {measure ? null : <div>{r.unpaid ? t('Before payment', 'قبل الدفع') : t('Ordered', 'تاريخ الطلب')} {date(r.created_at)}</div>}
           {firstMeas ? <div data-testid="sheet-measured">{t('Measured', 'المقاسات')} {measuredLine(firstMeas)}</div> : measure ? <div>{t('Not measured yet', 'لم تؤخذ المقاسات بعد')}</div> : null}
           {r.expected_delivery ? <div className="strong">{t('Ready by', 'التسليم')} {date(r.expected_delivery)}</div> : null}

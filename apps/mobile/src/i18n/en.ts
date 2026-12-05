@@ -604,6 +604,7 @@ export const en = {
   'rewards.toNext': "{pts} more points to reach {tier}",
   'rewards.topTier': "You're at our top tier",
   'rewards.perThobe': "Each thobe",
+  'rewards.perThobeRule': '+{long} pts ({from} m+) · +{short}',
   'rewards.perProduct': "Each product",
   'rewards.cardNote': "Points are added when an order is delivered. Use them at checkout: 1 point = QAR 1. They expire {months} months after you earn them.",
   'home.tierLine': "{tier} member",

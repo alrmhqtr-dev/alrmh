@@ -263,6 +263,15 @@ def counter(browser, lang, email, password):
     sum_bg = page.locator('[data-testid="cart-sum"]').evaluate("e => getComputedStyle(e).backgroundColor")
     check(f"{tag} the checkout's total sits in a blue box; no subtotal without a discount", sum_bg == "rgb(232, 240, 252)" and page.locator('[data-testid="cart-sum"] [data-testid="cart-original"]').count() == 0
           and page.locator('[data-testid="cart-sum"] [data-testid="cart-total"]').count() == 1, sum_bg)
+    # Urgent (مستعجل): thobes are ready in 1 working day instead of 3.
+    ready0 = page.locator('[data-testid="ready-by"]').inner_text()
+    page.click('[data-testid="pos-urgent"]'); page.wait_for_timeout(1500)
+    ready1 = page.locator('[data-testid="ready-by"]').inner_text()
+    red = page.locator('[data-testid="ready-by"]').evaluate("e => getComputedStyle(e).color")
+    page.click('[data-testid="pos-urgent"]'); page.wait_for_timeout(1500)
+    check(f"{tag} the sale can be marked Urgent; the thobes' ready-by date moves earlier and shows in red",
+          ready0 != ready1 and ("Urgent" in page.locator('main').inner_text() or "مستعجل" in page.locator('main').inner_text())
+          and red == "rgb(198, 40, 40)" and page.locator('[data-testid="ready-by"]').inner_text() == ready0, f"{ready0!r} {ready1!r} {red}")
     # Deleting asks first: the bin is red, the question has a red Delete, Cancel keeps the line.
     n_lines = page.locator('[data-testid^="cart-remove-"]').count()
     bin_fg = page.locator('[data-testid^="cart-remove-"]').first.evaluate("e => getComputedStyle(e).color")
@@ -569,11 +578,12 @@ def workshop(browser, lang):
     late_row = tbl.locator('[data-testid="attention-row-overdue"]', has_text=f"#{late['number']}")
     page.screenshot(path=f"{SHOTS}/home-attention-{lang}.png", full_page=True)
     digits_only = lambda x: "".join(ch for ch in x if ch.isdigit())
-    check(f"{tag} Home: Needs attention is a white table with a row per order and the phone number; late rows in red, due-tomorrow rows with an amber edge",
+    check(f"{tag} Home: Needs attention is a table with white group headings, a row per order and the phone number; late rows red, due-tomorrow rows amber",
           tbl.count() == 1 and tomorrow_row.count() == 1 and late_row.count() == 1
           and digits_only(bell_phone)[-8:] in digits_only(tomorrow_row.inner_text())
-          and tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
-          and late_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+          and tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 244, 222)"
+          and late_row.locator("td").first.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(253, 236, 236)"
+          and page.locator('[data-testid="attention-overdue"] td').evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
           and "rgb(224, 164, 58)" in tomorrow_row.locator("td").first.evaluate("e => getComputedStyle(e).boxShadow")
           and late_row.locator("td").first.evaluate("e => getComputedStyle(e).color") == "rgb(198, 40, 40)"
           and page.locator('[data-testid="attention-overdue"]').count() == 1 and page.locator('[data-testid="attention-dueTomorrow"]').count() == 1,
@@ -744,8 +754,10 @@ def workshop(browser, lang):
     page.goto(ADMIN + "/sales"); page.wait_for_selector(f'[data-testid="sale-{b["number"]}"]', timeout=15000)
     page.click(f'[data-testid="sale-{b["number"]}"]'); page.wait_for_selector('[data-testid="payment-row"]', timeout=15000)
     body = page.locator("main").inner_text()
-    check(f"{tag} an invoice shows the payments, not the measurements",
-          page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1, body[:200])
+    prow = page.locator('[data-testid="payment-row"]').first.inner_text()
+    check(f"{tag} an invoice shows the payments, not the measurements; a payment reads just the method and when (no customer or staff name)",
+          page.locator(".mgrid").count() == 0 and page.locator('[data-testid^="measure-"]').count() == 0 and page.locator('[data-testid="payment-row"]').count() >= 1
+          and ("paid on" in prow or "دُفع في" in prow) and "Salem" not in prow and "سالم" not in prow and "Owner" not in prow, prow)
     page.goto(ADMIN + f"/orders/{b['orderId']}"); page.wait_for_selector('[data-testid^="measure-"]', timeout=15000)
     check(f"{tag} the order page has no Return items button", page.locator('[data-testid="start-return"]').count() == 0 and page.locator("main button", has_text="Return items").count() == 0)
     check(f"{tag} a paid order has no Record refund and nothing to take", page.locator('[data-testid="record-refund"]').count() == 0 and page.locator('[data-testid="card-take-payment"]').count() == 0)
@@ -816,7 +828,8 @@ def sales_report(browser, lang):
     page.screenshot(path=f"{SHOTS}/report-day-{lang}.png", full_page=True)
     check(f"{tag} Daily sales: a day opens in detail, with every sale and every payment taken that day",
           page.locator('[data-testid="day-sales"] tbody tr').count() == n_sales and n_sales > 0
-          and page.locator('[data-testid="day-payments"] tbody tr').count() == n_pay and page.locator('[data-testid="day-methods"]').count() == 1,
+          and page.locator('[data-testid="day-payments"] tbody tr').count() == n_pay and page.locator('[data-testid="day-methods"]').count() == 1
+          and float(page.locator('[data-testid="day-methods"] .method-total b').first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")) >= 20,
           f"{page.locator('[data-testid=day-sales] tbody tr').count()} {n_sales} {page.locator('[data-testid=day-payments] tbody tr').count()} {n_pay}")
     first = page.locator('[data-testid^="day-sale-"]').first.get_attribute("data-testid").replace("day-sale-", "")
     page.locator('[data-testid^="day-sale-"]').first.click(); page.wait_for_timeout(1200)

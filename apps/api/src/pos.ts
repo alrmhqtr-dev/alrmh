@@ -16,6 +16,7 @@ import {
   qatarDateString,
   round2,
   spendPoints,
+  thobePoints,
   tierStatus,
   type Tier,
 } from './lib.js';
@@ -323,6 +324,8 @@ export type SaleInput = {
   notes?: string | null;
   /** Deliver a shop-only sale to one of the customer's addresses. */
   deliveryAddressId?: string | null;
+  /** Thobes needed sooner: ready in the urgent number of days. */
+  urgent?: boolean;
 };
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -342,6 +345,7 @@ export async function priceSale(input: SaleInput, staff: StaffUser, client: Quer
   const tier: Tier = (await tierStatus(customer?.id ?? null, client)).tier;
   const taxes = new Map((await db.many<{ id: string; percent: number }>('select id, percent::float as percent from tax_rates where active', [], client)).map((t) => [t.id, t.percent]));
 
+  const settings = await getSettings(client);
   const out: any[] = [];
   for (const raw of lines) {
     const qty = Math.trunc(Number(raw?.qty));
@@ -395,7 +399,7 @@ export async function priceSale(input: SaleInput, staff: StaffUser, client: Quer
         lineTotal: round2(unit * qty - lineDiscount),
         unitCost: th.unitCost,
         taxPercent: fabric.tax_rate_id ? taxes.get(fabric.tax_rate_id) ?? 0 : 0,
-        points: tier.points_per_thobe * qty,
+        points: thobePoints(th.metres, settings) * qty,
         thobe: th.snapshot,
         member: { id: member.id, name: member.name, relation: member.relation, size: member.size },
         measured: Boolean(measured),
@@ -412,7 +416,6 @@ export async function priceSale(input: SaleInput, staff: StaffUser, client: Quer
     orderDiscount = round2(Math.min(subtotal, input.orderDiscount.kind === 'percent' ? (subtotal * Math.min(a, 100)) / 100 : a));
   }
   const hasThobes = out.some((l) => l.kind === 'thobe');
-  const settings = await getSettings(client);
 
   let address: any = { pickup: true, counter: !hasThobes, branchId: branch.id, label: branch.name_en, label_ar: branch.name_ar, line1: branch.address_en, line1_ar: branch.address_ar, area: '', city: 'Doha' };
   let deliveryFee = 0;
@@ -439,7 +442,9 @@ export async function priceSale(input: SaleInput, staff: StaffUser, client: Quer
   // Prices include tax: the tax part shrinks in step with any discount on the whole sale.
   const lineTax = out.reduce((a, l) => a + taxInside(l.lineTotal, l.taxPercent), 0);
   const tax = subtotal > 0 ? round2((lineTax * (subtotal - orderDiscount)) / subtotal) : 0;
-  const lead = settings.lead_working_days;
+  // Urgent (مستعجل): ready in the urgent number of working days instead of the usual.
+  const urgent = hasThobes && input.urgent === true;
+  const lead = urgent ? settings.urgent_working_days : settings.lead_working_days;
   return {
     branch,
     customer,
@@ -455,6 +460,7 @@ export async function priceSale(input: SaleInput, staff: StaffUser, client: Quer
     total,
     tax,
     expectedDelivery: hasThobes ? addWorkingDays(qatarDateString(new Date()), lead) : null,
+    urgent,
     tier: customer ? tier : null,
   };
 }

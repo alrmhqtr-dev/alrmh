@@ -1,7 +1,7 @@
 import { Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { db } from '../db.js';
-import { STAGES, addDays, addWorkingDays, expirePoints, fail, getSettings, lifetimePoints, need, notify, pointsBalance, qatarDateString, returnPoints, spendPoints, tierStatus, type Stage } from '../lib.js';
+import { STAGES, addDays, addWorkingDays, thobePoints, expirePoints, fail, getSettings, lifetimePoints, need, notify, pointsBalance, qatarDateString, returnPoints, spendPoints, tierStatus, type Stage } from '../lib.js';
 import { setStage, stagesFor } from '../orders.js';
 import { addMonthsSql } from '../sql-helpers.js';
 import { AnyStaff, CurrentStaff, ReportsGuard, ReturnsGuard, Managers, Measurers, Workshop, audit, type StaffUser } from '../staff.js';
@@ -49,7 +49,7 @@ export class AdminOpsController {
     const text = q?.trim() ? `%${q.trim().replace(/\s+/g, ' ')}%` : null;
     return db.many(
       `select o.id, o.number, o.stage, o.total, o.created_at, o.paid_at, o.expected_delivery, o.customer_id, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
-              o.channel, o.branch_id,
+              o.channel, o.branch_id, o.urgent,
               ${BALANCE_SQL}::float as balance,
               (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count,
               (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id) as item_count,
@@ -468,7 +468,7 @@ export class AdminOpsController {
       const deliveryFee = 0;
       const subtotal = round2(items.reduce((a, i) => a + i.unit * i.qty, 0));
       const total = round2(subtotal + deliveryFee);
-      const pointsToEarn = items.reduce((a, i) => a + i.qty * tier.points_per_thobe, 0);
+      const pointsToEarn = items.reduce((a, i) => a + i.qty * thobePoints(i.th.metres, s), 0);
       const measured = await db.one('select 1 from measurements where member_id = $1 limit 1', [member.id], c);
       const stage = 'measured';
       const number = String((await db.one<{ n: number }>(`select nextval('order_number_seq')::int as n`, [], c))!.n);
@@ -488,7 +488,7 @@ export class AdminOpsController {
             member: { id: member.id, name: member.name, relation: member.relation, size: member.size },
             measureMethod: 'saved',
             remarks: i.remarks,
-            points: i.qty * tier.points_per_thobe,
+            points: i.qty * thobePoints(i.th.metres, s),
             inStore: true,
           },
           i.qty,

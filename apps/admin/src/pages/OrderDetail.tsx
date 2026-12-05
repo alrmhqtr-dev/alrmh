@@ -12,6 +12,7 @@ import { Field, Input, Loading, Modal, PageHead, Select, StageBadge, TextArea, o
 import { nextStage } from './Orders';
 
 type Detail = {
+  urgent?: boolean;
   id: string;
   number: string;
   stage: string;
@@ -142,7 +143,7 @@ export default function OrderDetail() {
         title={o.customer_name ?? t('Walk-in', 'زبون عابر')}
         sub={
           <span className="row wrap" style={{ gap: 8 }}>
-            <StageBadge stage={o.stage} thobes={isThobe} /> <span className="badge outline">{channelLabel(o.channel)}</span>{o.expected_delivery ? ` ${t('Due', 'التسليم')} ${date(o.expected_delivery)}` : ''}
+            <StageBadge stage={o.stage} thobes={isThobe} /> {o.urgent ? <span className="badge urgent" data-testid="urgent-badge">{t('Urgent', 'مستعجل')}</span> : null} <span className="badge outline">{channelLabel(o.channel)}</span>{o.expected_delivery ? ` ${t('Due', 'التسليم')} ${date(o.expected_delivery)}` : ''}
           </span>
         }
       >
@@ -287,13 +288,13 @@ export default function OrderDetail() {
             ))}
             {o.payments.map((p) => (
               <div key={p.id} className="row spread small" data-testid="payment-row">
-                <span className="secondary">{methodLabel(p.provider)} · {dateTime(p.completed_at)}{p.staff_name ? ` · ${p.staff_name}` : ''}{p.provider_ref && !p.provider_ref.startsWith('CARD-') ? ` · ${p.provider_ref}` : ''}</span>
+                <span className="secondary">{methodLabel(p.provider)} · {t('paid on', 'دُفع في')} {dateTime(p.completed_at)}</span>
                 <span className="num">{money(p.amount)}</span>
               </div>
             ))}
             {o.refunds.map((r) => (
               <div key={r.id} className="row spread small">
-                <span className="secondary">{t('Refunded', 'مسترد')} · {methodLabel(r.method)} · {date(r.created_at)}{r.reference ? ` · ${r.reference}` : ''}{r.staff_name ? ` · ${r.staff_name}` : ''}</span>
+                <span className="secondary">{t('Refunded', 'مسترد')} · {methodLabel(r.method)} · {date(r.created_at)}</span>
                 <span className="num">− {money(r.amount)}</span>
               </div>
             ))}

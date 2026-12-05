@@ -5,12 +5,14 @@ import { api, errorMessage } from '../lib/api';
 import { L, t } from '../lib/i18n';
 import { useAuth } from '../lib/auth';
 import { date, money, num } from '../lib/format';
+import type { PointsRule } from '../lib/points';
 import { Field, Input, Loading, Modal, PageHead, useToast, confirmSave, confirmDelete } from '../ui';
 
 type Tier = { id: string; name_en: string; name_ar: string; min_points: number; points_per_product: number; points_per_thobe: number; colour: string; customers: number };
 type Coupon = { code: string; percent: number; max_discount: number | null; starts_at: string | null; expires_at: string | null; active: boolean; uses: number; per_customer_limit: number | null; max_uses: number | null; min_subtotal: number | null };
 
 export default function Rewards() {
+  const rule = useQuery({ queryKey: ['settings'], queryFn: () => api<{ points: PointsRule }>('/settings') }).data?.points;
   const { can } = useAuth();
   const editable = can('manage');
   const qc = useQueryClient();
@@ -99,7 +101,7 @@ export default function Rewards() {
                   {L(tr)}
                 </td>
                 <td className="right num">{tr.min_points ? `${num(tr.min_points)} ${t('pts', 'نقطة')}` : t('Everyone starts here', 'يبدأ منها الجميع')}</td>
-                <td className="right num">{num(tr.points_per_thobe)} {t('pts', 'نقطة')}</td>
+                <td className="right num small">{rule ? t(`${rule.thobe_long} (${num(rule.thobe_long_from_m)} m+) · ${rule.thobe_short}`, `${rule.thobe_long} (${num(rule.thobe_long_from_m)} م فأكثر) · ${rule.thobe_short}`) : '—'}</td>
                 <td className="right num">{num(tr.points_per_product)} {t('pts', 'نقطة')}</td>
                 <td className="right num">{num(tr.customers)}</td>
               </tr>
@@ -161,7 +163,7 @@ export default function Rewards() {
               <Input data-testid="tier-min" type="number" min={0} disabled={!tier.isNew && tier.min_points === 0} value={tier.min_points ?? ''} onChange={(e) => setTier({ ...tier, min_points: e.target.value as any })} />
             </Field>
             <Field label={t('Card colour', 'لون البطاقة')}><Input data-testid="tier-colour" type="color" value={tier.colour ?? '#B8B8B8'} onChange={(e) => setTier({ ...tier, colour: e.target.value.toUpperCase() })} /></Field>
-            <Field label={t('Points per thobe', 'نقاط لكل ثوب')}><Input data-testid="tier-thobe" type="number" min={0} value={tier.points_per_thobe ?? ''} onChange={(e) => setTier({ ...tier, points_per_thobe: e.target.value as any })} /></Field>
+            <div className="note small">{t('Thobe points go by the cloth length and are the same for every tier: set them in Fees & rules.', 'نقاط الثوب حسب طول القماش وهي نفسها لكل الفئات: تُحدد في الرسوم والقواعد.')}</div>
             <Field label={t('Points per product', 'نقاط لكل منتج')}><Input data-testid="tier-product" type="number" min={0} value={tier.points_per_product ?? ''} onChange={(e) => setTier({ ...tier, points_per_product: e.target.value as any })} /></Field>
           </div>
         </Modal>

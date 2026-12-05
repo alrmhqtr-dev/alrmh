@@ -370,12 +370,20 @@ export class AdminSetupController {
     if (b.delivery_fee !== undefined) next.delivery_fee = money(b.delivery_fee, 'delivery_fee');
     if (b.home_visit_fee !== undefined) next.home_visit_fee = money(b.home_visit_fee, 'home_visit_fee');
     if (b.lead_working_days !== undefined) next.lead_working_days = int(b.lead_working_days, 'lead_working_days', 1, 60);
+    if (b.urgent_working_days !== undefined) next.urgent_working_days = int(b.urgent_working_days, 'urgent_working_days', 0, 60);
     if (b.measurements_valid_months !== undefined) next.measurements_valid_months = int(b.measurements_valid_months, 'measurements_valid_months', 1, 60);
     if (b.appointment_fee !== undefined) next.appointment_fee = money(b.appointment_fee, 'appointment_fee');
     if (b.points) {
       const p = b.points;
       if (p.expiry_months !== undefined) next.points.expiry_months = int(p.expiry_months, 'expiry_months', 1, 60);
       if (p.warn_days !== undefined) next.points.warn_days = int(p.warn_days, 'warn_days', 1, 180);
+      if (p.thobe_long !== undefined) next.points.thobe_long = int(p.thobe_long, 'thobe_long', 0, 1000);
+      if (p.thobe_short !== undefined) next.points.thobe_short = int(p.thobe_short, 'thobe_short', 0, 1000);
+      if (p.thobe_long_from_m !== undefined) {
+        const m = Number(p.thobe_long_from_m);
+        if (!(m > 0 && m <= 20)) fail('invalid_number', { field: 'thobe_long_from_m' });
+        next.points.thobe_long_from_m = Math.round(m * 100) / 100;
+      }
     }
     if (b.home_visit) {
       const h = b.home_visit;
