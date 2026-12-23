@@ -275,6 +275,25 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  apps/site:
+    dependencies:
+      '@fontsource/aref-ruqaa':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/cormorant-garamond':
+        specifier: ^5.2.0
+        version: 5.3.0
+      '@fontsource/readex-pro':
+        specifier: ^5.3.0
+        version: 5.3.0
+    devDependencies:
+      qrcode-generator:
+        specifier: 1.4.4
+        version: 1.4.4
+      vite:
+        specifier: ^8.3.6
+        version: 8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)
+
 packages:
 
   2g@1.0.1:
@@ -1044,6 +1063,9 @@ packages:
 
   '@fontsource/aref-ruqaa@5.3.0':
     resolution: {integrity: sha512-GC+ckm4v2zndUWuR2JiMdO333mNZqrzxHN/9rpBJhLwDwcwYXzr+GzCRzgK6afGMhYnV0pwrqeGeLm4ZNmWhWQ==}
+
+  '@fontsource/cormorant-garamond@5.3.0':
+    resolution: {integrity: sha512-weuGsCirGVWBWqpt6YUp0yLThTe4G8YO45noq8wxeJCRvEpq5lFrxNMFSTxcyOyV5k5otzJ8guDzYegdYlcLMQ==}
 
   '@fontsource/readex-pro@5.3.0':
     resolution: {integrity: sha512-llvAZL81cEA7kgp9AnhgMRUVsZqb2i5njgLN0uQCNa0+jI8jjscZPOVyiqnUUGvzwmCFhsHw2OBQeF4MyygCXA==}
@@ -4762,6 +4784,8 @@ snapshots:
       js-yaml: 4.3.2
 
   '@fontsource/aref-ruqaa@5.3.0': {}
+
+  '@fontsource/cormorant-garamond@5.3.0': {}
 
   '@fontsource/readex-pro@5.3.0': {}
 

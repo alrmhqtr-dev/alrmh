@@ -9,6 +9,7 @@ pnpm + Turborepo monorepo:
 | `apps/mobile` | Expo (React Native) app: the web PWA now, iOS and Android later from the same code | Vercel |
 | `apps/api` | NestJS API on PostgreSQL: auth, catalogue, family and measurements, bookings, basket, orders, payments, points, staff and audit log | Railway (Docker) + Railway Postgres |
 | `apps/admin` | Admin web app for staff (React + Vite): POS, orders board, home orders, customers and measurements, catalogue, branches, fees, rewards, staff | Vercel |
+| `apps/site` | Public website (static, Arabic at `/` and English at `/en/`): how it works, links into the app, both branches | Vercel |
 | `docs/deployment.md` | Step-by-step setup for GitHub, Railway and Vercel | |
 
 Designs: [AlRMH in Figma](https://www.figma.com/design/wb9npW3MTKUTTmddJIChnf/AlRMH).
@@ -50,7 +51,7 @@ CI runs all of these on every push.
 
 ## Deployment
 
-See [docs/deployment.md](docs/deployment.md). In short: Railway builds `apps/api/Dockerfile` from the root `railway.json`, runs migrations as a pre-deploy step and checks `/health/live`; two Vercel projects (Root Directory `apps/mobile` and `apps/admin`) build with Turbo and only rebuild when their app changed. CI in `.github/workflows/ci.yml` type-checks, builds and runs the API smoke test on every push.
+See [docs/deployment.md](docs/deployment.md). In short: Railway builds `apps/api/Dockerfile` from the root `railway.json`, runs migrations as a pre-deploy step and checks `/health/live`; three Vercel projects (Root Directory `apps/mobile`, `apps/admin` and `apps/site`) build with Turbo and only rebuild when their app changed. CI in `.github/workflows/ci.yml` type-checks, builds and runs the API smoke test on every push.
 
 ## Preview mode
 

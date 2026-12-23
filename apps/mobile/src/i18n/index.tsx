@@ -113,6 +113,15 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       if (v === 'ar' || v === 'en') {
         setLangState(v);
         setChosen(true);
+      } else {
+        // Opened from the website with ?lang=ar or ?lang=en: use that language and skip the language screen.
+        const fromLink =
+          Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('lang') : null;
+        if (fromLink === 'ar' || fromLink === 'en') {
+          setLangState(fromLink);
+          setChosen(true);
+          storage.set('alrmh.lang', fromLink).catch(() => {});
+        }
       }
       setReady(true);
     });

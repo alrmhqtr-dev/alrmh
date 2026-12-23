@@ -1,12 +1,13 @@
 # Deployment
 
-AlRmh runs on three services:
+AlRmh runs on four services:
 
 | Part | Where | Folder | Address (example) |
 | --- | --- | --- | --- |
 | API + database | Railway (Docker + Postgres) | `apps/api` | `https://api.alrmh.qa` |
 | Customer app (PWA) | Vercel | `apps/mobile` | `https://app.alrmh.qa` |
 | Admin | Vercel | `apps/admin` | `https://admin.alrmh.qa` |
+| Website | Vercel | `apps/site` | `https://alrmh.qa` |
 
 The repo is a pnpm + Turborepo monorepo (Node 24, pnpm 12). Each Vercel project builds only its own app and skips the build when nothing it depends on changed.
 
@@ -110,6 +111,24 @@ The admin is marked `noindex` and cannot be framed by other sites.
 
 After both are live, make sure their addresses are in the API's `CORS_ORIGINS` and that `APP_URL` matches the customer app.
 
+### Website
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `apps/site` |
+| Framework Preset | Vite |
+| Environment variable | `VITE_APP_URL` = `https://app.alrmh.qa` (the customer app; every "Open the app" link and the QR code use it) |
+| Environment variable | `VITE_SITE_URL` = `https://alrmh.qa`, **Production only** |
+| Domain | `alrmh.qa` and `www.alrmh.qa` (redirect `www` to the bare domain) |
+
+The site is two static pages written from `apps/site/content.mjs`: Arabic at `/`, English at `/en/`. All text and the branch details (names, places, phones, Google Maps links) are in that one file; change them there and push.
+
+Without `VITE_SITE_URL` the pages are marked `noindex` and `robots.txt` blocks crawlers, so previews never show up in search. With it, the pages get canonical and language links, the share image (`og.png`) and a sitemap.
+
+Links into the app carry `?lang=ar` or `?lang=en`, so a first visit from the site opens the app in the same language without the language screen.
+
+Check it: `cd apps/site && pnpm build && pnpm exec vite preview --port 4175`, then `AXE=… SITE=http://localhost:4175 python3 tests/e2e/site.py`.
+
 ### Installing the PWA
 
 Open the customer app address on a phone. iPhone: Safari > Share > **Add to Home Screen**. Android: Chrome > **Install app**. The app opens full screen, works offline for screens already visited, and shows an offline page otherwise.
@@ -138,3 +157,4 @@ Bundle identifier and Android package are both `qa.alrmh.app`.
 - Replace the sample catalogue, prices, branch details and support numbers in the admin.
 - Rotate `ADMIN_PASSWORD` and add staff from the admin Staff page.
 - Turn on Railway database backups.
+- Confirm the branch addresses and phone numbers in `apps/site/content.mjs` with the shop, then set `VITE_SITE_URL` on the website's Production environment.
