@@ -54,7 +54,7 @@ export default function Language() {
         </BottomBar>
       }
     >
-      <View style={{ paddingTop: 48, alignItems: 'flex-start' }}>
+      <View style={{ paddingTop: 48, alignItems: 'center' }}>
         <Wordmark size={0.62} />
       </View>
       <View style={{ marginTop: 28, gap: 2 }}>

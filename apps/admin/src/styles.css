@@ -2,8 +2,9 @@
   --canvas: #ffffff;
   --subtle: #f4f0e8;
   --page: #faf8f4;
-  --inverse: #0b0b0b;
-  --inverse-soft: #262626;
+  --inverse: #4a202a;
+  --inverse-soft: #5e2d38;
+  --rose-gold: #d3a38d;
   --text: #0b0b0b;
   --text-2: #4a4a4a;
   --muted: #6b6b6b;
@@ -62,9 +63,9 @@ h3, h2.h3 { font-size: 15px; line-height: 22px; }
 /* shell */
 .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
 .side { background: var(--inverse); color: #fff; padding: 16px 12px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
-.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 12px 20px; color: #fff; }
+.brand { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 6px 12px 20px; color: var(--rose-gold); }
 .brand .logo { display: block; height: auto; }
-.login-logo { display: block; height: auto; color: var(--text); }
+.login-logo { display: block; height: auto; color: var(--inverse); }
 .brand .en { font-size: 11px; letter-spacing: 3px; color: rgba(255,255,255,.6); }
 .nav-label { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,.45); padding: 14px 12px 6px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: rgba(255,255,255,.78); }
@@ -179,7 +180,7 @@ td.center, th.center { text-align: center; }
 .tl-body { padding-bottom: 14px; }
 
 /* modal */
-.scrim { position: fixed; inset: 0; background: rgba(11,11,11,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.scrim { position: fixed; inset: 0; background: rgba(74,32,42,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .confirm-scrim { z-index: 70; }
 .modal { background: #fff; border-radius: 20px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 .modal.wide { width: min(760px, 100%); }
