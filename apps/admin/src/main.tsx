@@ -47,6 +47,7 @@ import { ListPage } from './pages/ListPage';
 import { LISTS } from './lists';
 import { DRAFTS, QUOTATIONS } from './lib/features';
 import Print from './print/Print';
+import { Logo } from './logo';
 
 function LangSwitch({ dark }: { dark?: boolean }) {
   const lang = useLang();
@@ -80,8 +81,8 @@ function Login() {
     <div className="login">
       <form className="card stack lg" onSubmit={submit}>
         <div className="stack" style={{ gap: 2, alignItems: 'center' }}>
-          <div style={{ fontFamily: 'Aref Ruqaa', fontSize: 44, lineHeight: 1.2 }}>الرمح</div>
-          <div className="overline" style={{ letterSpacing: 4 }}>{t('AlRmh admin & POS', 'الإدارة ونقطة البيع')}</div>
+          <Logo width={220} className="login-logo" />
+          <div className="overline" style={{ letterSpacing: 4, marginTop: 10 }}>{t('AlRmh admin & POS', 'الإدارة ونقطة البيع')}</div>
         </div>
         <Field label={t('Email', 'البريد الإلكتروني')}>
           <Input data-testid="login-email" type="email" dir="ltr" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
@@ -325,7 +326,7 @@ function Shell() {
     <div className="shell" key={lang}>
       <aside className="side">
         <Link to="/" className="brand">
-          <span className="ar">الرمح</span>
+          <Logo width={150} className="logo" />
           <span className="en">{t('ADMIN · POS', 'الإدارة')}</span>
         </Link>
         <nav className="nav">

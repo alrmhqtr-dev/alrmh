@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   android: {
     package: 'qa.alrmh.app',
     adaptiveIcon: {
-      backgroundColor: '#0B0B0B',
+      backgroundColor: '#4A202A',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -28,11 +28,16 @@ const config: ExpoConfig = {
     favicon: './assets/favicon.png',
     name: 'AlRmh — Tailored thobes',
     shortName: 'AlRmh',
-    themeColor: '#0B0B0B',
+    themeColor: '#4A202A',
     backgroundColor: '#FFFFFF',
     lang: 'en',
   },
-  plugins: ['expo-router', 'expo-font', 'expo-splash-screen', 'expo-secure-store'],
+  plugins: [
+    'expo-router',
+    'expo-font',
+    ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: '#4A202A' }],
+    'expo-secure-store',
+  ],
   experiments: {
     typedRoutes: false,
   },

@@ -93,7 +93,7 @@ export default function Install() {
         <Image
           source={appIcon}
           accessibilityIgnoresInvertColors
-          style={{ width: 88, height: 88, borderRadius: 20, boxShadow: '0 6px 18px rgba(11,11,11,0.18)' } as any}
+          style={{ width: 88, height: 88, borderRadius: 20, boxShadow: '0 6px 18px rgba(42,19,24,0.18)' } as any}
         />
         <Text variant="smallStrong">{lang === 'ar' ? 'الرمح' : 'AlRmh'}</Text>
       </View>

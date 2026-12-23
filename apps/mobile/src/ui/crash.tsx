@@ -29,20 +29,20 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={{ height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? '#0B0B0B' : '#FFFFFF', borderWidth: primary ? 0 : 1, borderColor: '#E8E2D6' }}
+      style={{ height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? '#4A202A' : '#FFFFFF', borderWidth: primary ? 0 : 1, borderColor: '#EBDDD6' }}
     >
-      <Text style={{ color: primary ? '#FFFFFF' : '#0B0B0B', fontSize: 16, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: primary ? '#FFFFFF' : '#2A1318', fontSize: 16, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
   return (
     <View testID="crash-screen" accessibilityRole="alert" style={{ flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', padding: 28, gap: 28 }}>
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 22, fontWeight: '600', color: '#0B0B0B' }}>Something went wrong</Text>
-        <Text style={{ fontSize: 15, color: '#4A4A4A' }}>Your basket and orders are safe. Try again, or go back to the home screen.</Text>
+        <Text style={{ fontSize: 22, fontWeight: '600', color: '#2A1318' }}>Something went wrong</Text>
+        <Text style={{ fontSize: 15, color: '#5C474C' }}>Your basket and orders are safe. Try again, or go back to the home screen.</Text>
       </View>
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 22, fontWeight: '600', color: '#0B0B0B', writingDirection: 'rtl', textAlign: 'right' }}>حدث خطأ ما</Text>
-        <Text style={{ fontSize: 15, color: '#4A4A4A', writingDirection: 'rtl', textAlign: 'right' }}>سلتك وطلباتك محفوظة. حاول مجدداً أو عد إلى الشاشة الرئيسية.</Text>
+        <Text style={{ fontSize: 22, fontWeight: '600', color: '#2A1318', writingDirection: 'rtl', textAlign: 'right' }}>حدث خطأ ما</Text>
+        <Text style={{ fontSize: 15, color: '#5C474C', writingDirection: 'rtl', textAlign: 'right' }}>سلتك وطلباتك محفوظة. حاول مجدداً أو عد إلى الشاشة الرئيسية.</Text>
       </View>
       <View style={{ gap: 10 }}>
         {button('Try again · حاول مجدداً', again, true, 'crash-retry')}

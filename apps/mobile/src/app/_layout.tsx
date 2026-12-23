@@ -7,8 +7,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { ReadexPro_400Regular, ReadexPro_500Medium, ReadexPro_600SemiBold, ReadexPro_700Bold } from '@expo-google-fonts/readex-pro';
-import { ArefRuqaa_400Regular, ArefRuqaa_700Bold } from '@expo-google-fonts/aref-ruqaa';
-import { CormorantGaramond_500Medium } from '@expo-google-fonts/cormorant-garamond';
 import { LocaleProvider, useLocale } from '@/i18n';
 import { SessionProvider } from '@/state/session';
 import { BuilderProvider } from '@/state/builder';
@@ -26,7 +24,7 @@ function Shell() {
   const { isRTL } = useLocale();
   useRememberPath(usePathname());
   return (
-    <View style={{ flex: 1, direction: isRTL ? 'rtl' : 'ltr', backgroundColor: Platform.OS === 'web' ? '#EDEAE4' : colors.canvas }}>
+    <View style={{ flex: 1, direction: isRTL ? 'rtl' : 'ltr', backgroundColor: Platform.OS === 'web' ? colors.webBackdrop : colors.canvas }}>
       <View
         style={
           Platform.OS === 'web'
@@ -65,9 +63,6 @@ export default function RootLayout() {
     ReadexPro_500Medium,
     ReadexPro_600SemiBold,
     ReadexPro_700Bold,
-    ArefRuqaa_400Regular,
-    ArefRuqaa_700Bold,
-    CormorantGaramond_500Medium,
   });
 
   useEffect(() => {

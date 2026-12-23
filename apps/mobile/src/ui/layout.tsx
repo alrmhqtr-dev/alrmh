@@ -8,6 +8,7 @@ import { useLocale } from '@/i18n';
 import { useMe } from '@/api/hooks';
 import { useSession } from '@/state/session';
 import { IconButton, Text } from './primitives';
+import { Logo } from '@/ui/logo';
 
 const android = Platform.OS === 'android';
 
@@ -148,7 +149,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
-        <Pressable accessibilityLabel={t('common.close')} onPress={onClose} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(11,11,11,0.45)' }} />
+        <Pressable accessibilityLabel={t('common.close')} onPress={onClose} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.scrim }} />
         <View
           role="dialog"
           aria-modal
@@ -172,15 +173,9 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 }
 
 export function Wordmark({ size = 1, inverse }: { size?: number; inverse?: boolean }) {
-  const fg = inverse ? colors.textInverse : colors.text;
   return (
     <View style={{ alignItems: 'center' }}>
-      <Text style={{ fontFamily: fonts.ruqaa, fontSize: 64 * size, lineHeight: 94 * size, color: fg }} center>
-        الرمح
-      </Text>
-      <Text style={{ fontFamily: fonts.garamond, fontSize: 16 * size, lineHeight: 22 * size, letterSpacing: 6 * size, color: fg, marginTop: 8 * size }} center>
-        ALRMH
-      </Text>
+      <Logo width={260 * size} color={inverse ? colors.roseGold : colors.burgundy} />
     </View>
   );
 }

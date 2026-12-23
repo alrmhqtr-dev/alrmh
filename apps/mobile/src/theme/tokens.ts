@@ -1,20 +1,28 @@
+// ALRMH brand palette (ALRMH_FINAL_V3): burgundy + rose-gold.
+const burgundy = '#4A202A';
+const roseGold = '#D3A38D';
+
 export const colors = {
+  burgundy,
+  roseGold,
   canvas: '#FFFFFF',
   surface: '#FFFFFF',
-  subtle: '#F4F0E8',
-  inverse: '#0B0B0B',
-  inverseSoft: '#262626',
-  text: '#0B0B0B',
-  textSecondary: '#4A4A4A',
-  textMuted: '#666666',
+  subtle: '#F7F0EC',
+  inverse: burgundy,
+  inverseSoft: '#5E2D38',
+  text: '#2A1318',
+  textSecondary: '#5C474C',
+  textMuted: '#74636A',
   textInverse: '#FFFFFF',
-  border: '#E8E2D6',
-  borderStrong: '#0B0B0B',
+  border: '#EBDDD6',
+  borderStrong: burgundy,
   error: '#C62828',
   errorSoft: '#FDECEC',
-  gold: '#C9A55C',
-  goldSoft: '#F7EFDD',
-  goldInk: '#7A5A1C',
+  gold: roseGold,
+  goldSoft: '#F6E9E2',
+  goldInk: '#8A5643',
+  scrim: 'rgba(42,19,24,0.45)',
+  webBackdrop: '#EFE6E1',
 } as const;
 
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
@@ -26,9 +34,6 @@ export const fonts = {
   medium: 'ReadexPro_500Medium',
   semibold: 'ReadexPro_600SemiBold',
   bold: 'ReadexPro_700Bold',
-  ruqaa: 'ArefRuqaa_400Regular',
-  ruqaaBold: 'ArefRuqaa_700Bold',
-  garamond: 'CormorantGaramond_500Medium',
 } as const;
 
 export const type = {
