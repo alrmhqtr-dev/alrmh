@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-generator';
 import { branches, strings } from '../content.mjs';
+import { LOGO_PATHS, LOGO_VIEWBOX } from '../logo.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const trim = (u) => (u || '').trim().replace(/\/+$/, '');
@@ -34,17 +35,13 @@ const icon = {
 const svgIcon = (name, cls = 'icon') =>
   `<svg class="${cls}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${icon[name]}</svg>`;
 
-// The thobe from the app's drawing, classic Qatari collar.
-const thobe = (label) => `<svg class="thobe" viewBox="0 0 120 240" role="img" aria-label="${esc(label)}">
-  <ellipse cx="60" cy="232" rx="34" ry="3.5" fill="#000" opacity=".35"/>
-  <path d="M46 18 L36 25 Q26 30 22 40 L12 120 Q11 124 15 124.5 L23 125 Q26 125 26.5 121 L33 66 L30 226 Q30 229 33 229 L87 229 Q90 229 90 226 L87 66 L93.5 121 Q94 125 97 125 L105 124.5 Q109 124 108 120 L98 40 Q94 30 84 25 L74 18 Q60 26 46 18 Z" fill="#F4F0E8" stroke="#B9B1A2" stroke-width="1.1" stroke-linejoin="round"/>
-  <line x1="60" y1="25" x2="60" y2="84" stroke="#CFC7B8" stroke-width=".9"/>
-  <g fill="#B9B1A2"><circle cx="60" cy="36" r="1.5"/><circle cx="60" cy="48" r="1.5"/><circle cx="60" cy="60" r="1.5"/><circle cx="60" cy="72" r="1.5"/></g>
-  <rect x="67" y="38" width="11" height="14" rx="1.5" fill="none" stroke="#B9B1A2" stroke-width=".9"/>
-  <line x1="44" y1="130" x2="43" y2="220" stroke="#CFC7B8" stroke-width=".7"/>
-  <line x1="76" y1="130" x2="77" y2="220" stroke="#CFC7B8" stroke-width=".7"/>
-  <path d="M47 21 Q60 28 73 21 L74 13 Q60 19 46 13 Z" fill="#F4F0E8" stroke="#B9B1A2" stroke-width="1.1" stroke-linejoin="round"/>
-</svg>`;
+// The ALRMH logo, drawn in the current text colour.
+const logo = (cls, label) =>
+  `<svg class="${cls}" viewBox="${LOGO_VIEWBOX}" fill="currentColor" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"'}>${LOGO_PATHS.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
+
+// A photo in two sizes (WebP, from public/images).
+const photo = (name, alt, cls, sizes, w, h, small, large, eager = false) =>
+  `<img class="${cls}" src="/images/${name}-${small}.webp" srcset="/images/${name}-${small}.webp ${small}w, /images/${name}-${large}.webp ${large}w" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 
 // A tape measure: a tick per 2 px of a 1800-wide strip, numbered every 100 (one "centimetre" per 10 ticks).
 // In Arabic it reads from the right, as the page does.
@@ -61,9 +58,9 @@ function tape(lang, label) {
     if (v % 100 === 0 && v > 0) nums += `<text x="${x(v)}" y="34">${v / 10}</text>`;
   }
   return `<div class="tape" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="${rtl ? 'xMaxYMid' : 'xMinYMid'} slice" aria-hidden="true" focusable="false">
-  <rect width="${W}" height="${H}" fill="#C9A55C"/>
-  <path d="${ticks}" stroke="#3B2C0E" stroke-width="1" fill="none"/>
-  <g class="tape-nums" fill="#3B2C0E" text-anchor="middle">${nums}</g>
+  <rect width="${W}" height="${H}" fill="#D3A38D"/>
+  <path d="${ticks}" stroke="#4A202A" stroke-width="1" fill="none"/>
+  <g class="tape-nums" fill="#4A202A" text-anchor="middle">${nums}</g>
 </svg></div>`;
 }
 
@@ -75,7 +72,7 @@ function qr(text, label) {
   const m = 2;
   let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
-  return `<svg class="qr" viewBox="0 0 ${n + m * 2} ${n + m * 2}" role="img" aria-label="${esc(label)}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0B0B0B"/></svg>`;
+  return `<svg class="qr" viewBox="0 0 ${n + m * 2} ${n + m * 2}" role="img" aria-label="${esc(label)}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#2A1318"/></svg>`;
 }
 
 // ---------- page ----------
@@ -116,7 +113,7 @@ function head(lang) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${esc(t.title)}</title>
     <meta name="description" content="${esc(t.description)}">
-    <meta name="theme-color" content="#0B0B0B">
+    <meta name="theme-color" content="#4A202A">
     ${seo}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="${esc(t.business)}">
@@ -154,7 +151,7 @@ function page(lang) {
     <a class="skip" href="#main">${esc(t.skip)}</a>
     <header class="top">
       <div class="wrap top-row">
-        <a class="mark" href="${home}" aria-label="${esc(t.homeLabel)}"><span class="mark-ar" aria-hidden="true">الرمح</span></a>
+        <a class="mark" href="${home}" aria-label="${esc(t.homeLabel)}">${logo('mark-logo')}</a>
         <nav class="nav" aria-label="${lang === 'ar' ? 'القائمة' : 'Main'}">
           <a href="#steps">${esc(t.navSteps)}</a>
           <a href="#app">${esc(t.navApp)}</a>
@@ -169,19 +166,20 @@ function page(lang) {
 
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
-        <div class="wrap hero-grid">
+        <div class="hero-split">
           <div class="hero-text">
-            <p class="hero-business">${esc(t.business)}</p>
-            <h1 id="hero-title">${esc(t.heroTitle)}</h1>
-            <p class="hero-body">${esc(t.heroBody)}</p>
-            <div class="actions">
-              <a class="btn btn-gold" href="${appLink(lang)}">${esc(t.heroPrimary)}</a>
-              <a class="btn btn-ghost" href="#branches">${esc(t.heroSecondary)}</a>
+            <div class="hero-text-inner">
+              <p class="hero-business">${esc(t.business)}</p>
+              <h1 id="hero-title">${esc(t.heroTitle)}</h1>
+              <p class="hero-body">${esc(t.heroBody)}</p>
+              <div class="actions">
+                <a class="btn btn-gold" href="${appLink(lang)}">${esc(t.heroPrimary)}</a>
+                <a class="btn btn-ghost" href="#branches">${esc(t.heroSecondary)}</a>
+              </div>
             </div>
           </div>
-          <div class="hero-art">
-            <span class="calligraphy" aria-hidden="true">الرمح</span>
-            ${thobe(t.thobeLabel)}
+          <div class="hero-media">
+            ${photo('qatari', t.heroPhotoAlt, 'hero-photo', '(max-width: 860px) 100vw, 50vw', 1280, 1600, 720, 1280, true)}
           </div>
         </div>
         ${tape(lang, t.tapeLabel)}
@@ -201,6 +199,25 @@ function page(lang) {
               )
               .join('\n            ')}
           </ol>
+        </div>
+      </section>
+
+      <section class="craft" aria-labelledby="craft-title">
+        <div class="wrap">
+          <h2 id="craft-title">${esc(t.craftTitle)}</h2>
+          <p class="lead">${esc(t.craftBody)}</p>
+          <ul class="craft-list">
+            ${t.craft
+              .map(
+                (c) => `<li>
+              <figure class="craft-item">
+                ${photo(c.img, c.alt, 'craft-photo', '(max-width: 760px) 92vw, 380px', 1200, 900, 600, 1200)}
+                <figcaption>${esc(c.cap)}</figcaption>
+              </figure>
+            </li>`,
+              )
+              .join('\n            ')}
+          </ul>
         </div>
       </section>
 
@@ -239,7 +256,7 @@ function page(lang) {
     <footer class="foot">
       <div class="wrap foot-grid">
         <div>
-          <span class="foot-mark" aria-hidden="true">الرمح</span>
+          ${logo('foot-logo', t.logoLabel)}
           <p class="foot-business">${esc(t.business)}</p>
         </div>
         <ul class="foot-branches">
