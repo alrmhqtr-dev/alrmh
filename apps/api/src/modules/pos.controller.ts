@@ -47,7 +47,7 @@ const SALE_ROW = `
   coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned,
   (select string_agg(distinct p.provider, ',') from payments p where p.order_id = o.id and p.status = 'paid') as methods,
   -- Every discount on the sale: on its items and on the whole sale.
-  (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total,
+  (o.discount + o.points_used + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total,
   -- The items at their full price, before any discount.
   coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)::float as gross,
   -- The order's notes and the notes for the tailor, for the sales list.
@@ -377,7 +377,7 @@ export class PosController {
                 coalesce(sum(${balance}) filter (where s.stage <> 'cancelled'), 0)::float as balance,
                 coalesce(sum(s.refunded), 0)::float as refunded,
                 count(*)::int as all_rows
-           from (select o.stage, o.total::float as total, (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total, coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)::float as gross,
+           from (select o.stage, o.total::float as total, (o.discount + o.points_used + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount_total, coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)::float as gross,
                         coalesce((select sum(amount) from payments p where p.order_id = o.id and p.status = 'paid'),0)::float as paid,
                         coalesce((select sum(amount) from refunds r where r.order_id = o.id),0)::float as refunded,
                         coalesce((select sum(l.amount) from sales_return_lines l join sales_returns sr on sr.id = l.return_id where sr.order_id = o.id),0)::float as returned

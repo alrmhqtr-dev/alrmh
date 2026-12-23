@@ -11,7 +11,7 @@ a deposit; later the balance is taken on the order. Every POS page opens without
 an error in both languages (screenshots in SHOTS), axe finds no issues on them,
 and the register closes with the cash counted.
 """
-import json, os, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 API = os.environ.get("API", "http://localhost:4000") + "/v1"
@@ -804,10 +804,10 @@ def sales_report(browser, lang):
     month = sql("select to_char(date_trunc('month', now() at time zone 'Asia/Qatar'), 'YYYY-MM-DD') || '|' || to_char(date_trunc('month', now() at time zone 'Asia/Qatar') + interval '1 month - 1 day', 'YYYY-MM-DD')")
     shown = f"{page.input_value('[data-testid=sales-from]')}|{page.input_value('[data-testid=sales-to]')}"
     W = "o.stage not in ('pending_payment','payment_failed','cancelled') and date_trunc('month', o.created_at at time zone 'Asia/Qatar') = date_trunc('month', now() at time zone 'Asia/Qatar')"
-    disc = float(sql(f"select coalesce(sum(o.discount),0) + coalesce((select sum(i.discount) from order_items i join orders o on o.id = i.order_id where {W}),0) from orders o where {W}"))
+    disc = float(sql(f"select coalesce(sum(o.discount + o.points_used),0) + coalesce((select sum(i.discount) from order_items i join orders o on o.id = i.order_id where {W}),0) from orders o where {W}"))
     metres = float(sql(f"select coalesce(sum((i.snapshot->'thobe'->>'metres')::numeric * i.qty),0) from order_items i join orders o on o.id = i.order_id where {W} and i.kind = 'thobe'"))
     prods = int(sql(f"select coalesce(sum(i.qty),0) from order_items i join orders o on o.id = i.order_id where {W} and i.kind = 'product'"))
-    digits = lambda x: float("".join(ch for ch in x if ch.isdigit() or ch == ".") or 0)
+    digits = lambda x: float((re.search(r"\d[\d,]*(?:\.\d+)?", x) or [None])[0].replace(",", "") if re.search(r"\d", x) else 0)
     page.screenshot(path=f"{SHOTS}/sales-report-{lang}.png", full_page=True)
     got = (digits(page.locator('[data-testid="sales-discount"]').inner_text()), digits(page.locator('[data-testid="sales-metres"]').inner_text()), int(digits(page.locator('[data-testid="sales-products"]').inner_text())))
     check(f"{tag} opens on this month, from the 1st to the last day", shown == month, f"{shown} {month}")

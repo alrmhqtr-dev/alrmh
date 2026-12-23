@@ -172,6 +172,9 @@ check("app: the customer sees the counter order, paid in full", app_order["numbe
 # ---- points, groups and automatic discounts -----------------------------------------------
 s, r, _ = call("POST", "/admin/pos/sales", {"sale": {**sale, "lines": [{"kind": "product", "productId": pid, "qty": 1}], "customerId": cust["id"], "points": pts}, "payments": [{"method": "cash", "amount": 100 - pts}]}, cashier)
 check("points: spent at the counter, 1 point = QAR 1", s == 201 and r["total"] == 100 - pts and int(sql(f"select coalesce(sum(points),0) from points_ledger where customer_id = '{cust['id']}'")) == 10, r)
+sl_pts = next((x for x in call("GET", f"/admin/sales?q={r['number']}&from=2020-01-01&to=2099-12-31", token=owner)[1]["rows"] if x["number"] == r["number"]), {})
+check("points: points used show as discount on the sales list (subtotal − discount = total)",
+      sl_pts.get("discount_total") == pts and abs(sl_pts["gross"] - sl_pts["discount_total"] - sl_pts["total"]) < 0.01, sl_pts)
 g = call("POST", "/admin/lists/customer-groups", {"name_en": f"VIP {run}", "name_ar": "كبار", "discount_percent": 10}, owner)[1]
 call("PATCH", f"/admin/customers/{cust['id']}", {"groupId": g["id"]}, owner)
 q2 = call("POST", "/admin/pos/quote", {**sale, "customerId": cust["id"], "lines": [{"kind": "product", "productId": pid, "qty": 1}]}, cashier)[1]
@@ -322,7 +325,7 @@ keys = [c["key"] for c in sb["columns"]]
 check("reports: sales by branch shows Subtotal, Discounts and Total in that order; the Sales list's discounts add up the same; subtotal − discounts = total on a counter sale",
       keys.index("discount") == keys.index("subtotal") + 1 and keys.index("net") == keys.index("discount") + 1 and abs(sb["totals"]["discount"] - daily["discount"]) < 0.01
       and daily["subtotal"] >= daily["net"] - 0.01
-      and all(abs(r["gross"] - r["discount_total"] - r["total"]) < 0.01 for r in sl["rows"] if r["channel"] == "pos" and not r.get("points_used"))
+      and all(abs(r["gross"] - r["discount_total"] - r["total"]) < 0.01 for r in sl["rows"] if r["channel"] == "pos")
       and abs(sl["totals"]["discount"] - daily["discount"]) < 0.01 and all("discount_total" in r for r in sl["rows"]), (sb["totals"].get("discount"), sl["totals"].get("discount"), daily["discount"]))
 s, _, _ = call("GET", f"/admin/reports/sales-daily/{today}", token=cashier)
 check("reports: a day in detail needs the reports permission", s == 403, s)

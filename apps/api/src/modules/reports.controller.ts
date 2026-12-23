@@ -81,7 +81,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
                 (select count(*)::int from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as count,
                 (select coalesce(sum(o.total),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as net,
                 (select coalesce(sum(coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as subtotal,
-                (select coalesce(sum(o.discount + (select coalesce(sum(i.discount),0) from order_items i where i.order_id = o.id)),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as discount,
+                (select coalesce(sum(o.discount + o.points_used + (select coalesce(sum(i.discount),0) from order_items i where i.order_id = o.id)),0)::float from orders o where ${SALES.replace(/between \$1::date and \$2::date/, '= d.day')}) as discount,
                 (select coalesce(sum(p.amount),0)::float from payments p left join orders o on o.id = p.order_id left join appointments a on a.id = p.appointment_id
                   where p.status = 'paid' and ${qDate('p.completed_at')} = d.day and ($3::uuid is null or coalesce(o.branch_id, a.branch_id) = $3)) as received,
                 (select coalesce(sum(r.amount),0)::float from sales_returns r where ${qDate('r.created_at')} = d.day and ($3::uuid is null or r.branch_id = $3)) as returns,
@@ -116,7 +116,7 @@ async function build(name: string, from: string, to: string, branch: string | nu
       }[name]!;
       const rows = await db.many(
         `select ${group.sel}, count(*)::int as count, coalesce(sum(o.total),0)::float as net,
-                coalesce(sum((o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))),0)::float as discount,
+                coalesce(sum((o.discount + o.points_used + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))),0)::float as discount,
                 coalesce(sum(coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)),0)::float as subtotal,
                 coalesce(sum((select coalesce(sum(amount),0) from payments p where p.order_id = o.id and p.status = 'paid')),0)::float as paid,
                 coalesce(sum(${BALANCE_SQL}),0)::float as due
@@ -485,7 +485,7 @@ export class ReportsController {
     const W = `${SALES} and ($4::text is null or o.channel = $4)`;
     const lineDiscount = `(select coalesce(sum(x.discount),0) from order_items x where x.order_id = o.id)`;
     const [orders, items, received, returns, days, products, cloth, discounts, channels] = await Promise.all([
-      db.one(`select count(*)::int as orders, coalesce(sum(o.total),0)::float as net, coalesce(sum(o.discount),0)::float as order_discount from orders o where ${W}`, p),
+      db.one(`select count(*)::int as orders, coalesce(sum(o.total),0)::float as net, coalesce(sum(o.discount + o.points_used),0)::float as order_discount from orders o where ${W}`, p),
       db.one(
         `select coalesce(sum(i.unit_price * i.qty),0)::float as original, coalesce(sum(i.discount),0)::float as line_discount,
                 coalesce(sum(i.qty) filter (where i.kind = 'product'),0)::int as products,
@@ -506,7 +506,7 @@ export class ReportsController {
       ),
       db.many(
         `select ${qDate('o.created_at')}::text as day, coalesce(sum(o.total),0)::float as net, count(*)::int as orders,
-                coalesce(sum(o.discount + ${lineDiscount}),0)::float as discount
+                coalesce(sum(o.discount + o.points_used + ${lineDiscount}),0)::float as discount
            from orders o where ${W} group by 1 order by 1`,
         p,
       ),
@@ -530,9 +530,9 @@ export class ReportsController {
       db.many(
         `select o.id, o.number, o.created_at, o.channel, coalesce(c.name, o.walk_in_name) as customer, u.name as staff,
                 (select coalesce(sum(x.unit_price * x.qty),0) from order_items x where x.order_id = o.id)::float as original,
-                (o.discount + ${lineDiscount})::float as discount, o.discount_label, o.total::float as total
+                (o.discount + o.points_used + ${lineDiscount})::float as discount, o.discount_label, o.total::float as total
            from orders o left join customers c on c.id = o.customer_id left join staff_users u on u.id = o.placed_by_staff_id
-          where ${W} and (o.discount > 0 or ${lineDiscount} > 0)
+          where ${W} and (o.discount > 0 or o.points_used > 0 or ${lineDiscount} > 0)
           order by o.created_at desc limit 300`,
         p,
       ),
@@ -572,7 +572,7 @@ export class ReportsController {
       db.many(
         `select o.id, o.number, o.created_at, o.channel, o.stage, coalesce(c.name, o.walk_in_name) as customer_name, coalesce(c.phone, o.walk_in_phone) as phone,
                 br.name_en as branch_en, br.name_ar as branch_ar, u.name as staff_name, o.total::float as total,
-                (o.discount + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount,
+                (o.discount + o.points_used + coalesce((select sum(i.discount) from order_items i where i.order_id = o.id),0))::float as discount,
                 coalesce((select sum(i.unit_price * i.qty) from order_items i where i.order_id = o.id),0)::float as subtotal,
                 ${PAID_SQL}::float as paid, ${BALANCE_SQL}::float as balance,
                 (select coalesce(sum(qty),0)::int from order_items i where i.order_id = o.id and i.kind = 'thobe') as thobe_count
