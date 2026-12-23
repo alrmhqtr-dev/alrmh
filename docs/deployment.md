@@ -59,6 +59,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request: frozen inst
 | `OTP_MODE` | `preview` | Login code is always `OTP_PREVIEW_CODE` until SMS is connected. If unset in production the API uses `sms`, which refuses to issue codes until a provider is wired |
 | `OTP_PREVIEW_CODE` | `123456` | |
 | `PAYMENT_MODE` | `mock` | Test SADAD page until the merchant account is ready. If unset in production the API uses `sadad` and the test page does not exist |
+| `SETTINGS_KEY` | from `openssl rand -base64 32` | Secret. Encrypts the SADAD keys saved in the admin (Settings > Online payments). Create once and keep; after a change the keys must be entered again |
 | `SEED_ON_START` | `true` | Loads the sample catalogue, branch and settings if missing. Replace them with the real ones in the admin before launch |
 | `SEED_DEMO` | `true` for preview, `false` for launch | Demo customer `5555 1234` with orders and points, and the coupons `EID20` and `SUMMER24`. Only `true` loads them |
 | `MIGRATE_ON_START` | `false` | Migrations run in the pre-deploy step instead |
@@ -152,7 +153,7 @@ Bundle identifier and Android package are both `qa.alrmh.app`.
 ## Going live checklist
 
 - Connect SMS: set `OTP_MODE` to the provider mode and its keys.
-- Connect SADAD: set `PAYMENT_MODE` and the merchant keys.
+- Connect SADAD: set `SETTINGS_KEY`, enter the merchant ID and keys in the admin (Settings > Online payments), and set `PAYMENT_MODE=sadad` once the gateway code is in.
 - Set `SEED_DEMO=false` and remove demo data from the production database (the demo customer and the `EID20` and `SUMMER24` coupons).
 - Replace the sample catalogue, prices, branch details and support numbers in the admin.
 - Rotate `ADMIN_PASSWORD` and add staff from the admin Staff page.

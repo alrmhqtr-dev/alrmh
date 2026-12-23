@@ -17,6 +17,7 @@ export const PERM_TEXT: Record<string, [string, string, string, string]> = {
   reports: ['Reports and exports', 'التقارير والتصدير', 'All registers, profit and loss, CSV exports', 'كل الصناديق والأرباح والخسائر وتصدير CSV'],
   manage: ['Settings and catalogue', 'الإعدادات والكتالوج', 'Fees, branches, rewards, coupons, discounts, company and receipt settings', 'الرسوم والفروع والمكافآت والقسائم والخصومات وإعدادات الشركة والإيصال'],
   audit: ['Activity log', 'سجل النشاط', '', ''],
+  payments: ['Online payment keys', 'مفاتيح الدفع الإلكتروني', 'SADAD merchant ID, test and live keys', 'رقم التاجر في سداد والمفاتيح التجريبية والفعلية'],
   staff: ['Users and permissions', 'المستخدمون والصلاحيات', 'Staff accounts and roles', 'حسابات الموظفين والأدوار'],
 };
 

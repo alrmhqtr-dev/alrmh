@@ -55,6 +55,7 @@ jobs:
       SEED_DEMO: 'true'
       OTP_MODE: preview
       PAYMENT_MODE: mock
+      SETTINGS_KEY: ci-only-settings-key-not-a-secret-000
       APP_URL: http://localhost:8081
       CORS_ORIGINS: http://localhost:8081
       RATE_LIMITS: 'off'
@@ -119,6 +120,11 @@ jobs:
 
       - name: Counter checks (cloth by the metre, cuffs, home windows, reminders)
         run: python3 apps/api/scripts/counter.py
+        env:
+          API: http://localhost:4000
+
+      - name: Online payment settings checks
+        run: python3 apps/api/scripts/payments.py
         env:
           API: http://localhost:4000
 

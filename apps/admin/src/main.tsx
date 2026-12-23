@@ -41,6 +41,7 @@ import Reports from './pages/Reports';
 import SalesReport from './pages/SalesReport';
 import MeasurePage from './pages/MeasurePage';
 import { BusinessPage } from './pages/Business';
+import OnlinePayments from './pages/OnlinePayments';
 import Roles from './pages/Roles';
 import Import from './pages/Import';
 import { ListPage } from './pages/ListPage';
@@ -381,6 +382,7 @@ function Shell() {
               <Route path="/catalogue" element={<Catalogue />} />
               <Route path="/branches" element={<Branches />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/settings/payments" element={<Guard perms={['payments']}><OnlinePayments /></Guard>} />
               <Route path="/settings/:section" element={<BusinessPage />} />
               <Route path="/printing" element={<BusinessPage section="printing" />} />
               <Route path="/whatsapp" element={<BusinessPage section="whatsapp" />} />

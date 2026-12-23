@@ -19,6 +19,8 @@ export const config = {
   otpMode: mode(env.OTP_MODE, ['preview', 'sms'] as const, production ? 'sms' : 'preview'),
   otpPreviewCode: env.OTP_PREVIEW_CODE ?? '123456',
   paymentMode: mode(env.PAYMENT_MODE, ['mock', 'sadad'] as const, production ? 'sadad' : 'mock'),
+  // Encrypts the payment keys saved in the admin. Any long random text (32 characters or more); unset or shorter means keys can't be saved.
+  settingsKey: (env.SETTINGS_KEY ?? '').trim().length >= 32 ? env.SETTINGS_KEY!.trim() : null,
   sessionDays: Number(env.SESSION_DAYS ?? 90),
   rateLimits: env.RATE_LIMITS !== 'off',
   // How many proxies sit in front of the API (Railway: one). Needed to see the caller's real address.

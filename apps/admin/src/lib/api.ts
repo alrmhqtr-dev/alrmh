@@ -183,6 +183,12 @@ const MESSAGES: Record<string, [string, string]> = {
   service_type_not_found: ['That service type is no longer available.', 'نوع الخدمة لم يعد متاحًا.'],
   thobes_collected: ['Thobes are collected from the branch, not delivered.', 'الثياب تُستلم من الفرع ولا تُوصّل.'],
   invalid_points: ['Check the points.', 'تحقق من النقاط.'],
+  invalid_merchant_id: ['The merchant ID is numbers only.', 'رقم التاجر أرقام فقط.'],
+  invalid_website: ['Enter only the domain, like app.alrmh.qa.', 'أدخل النطاق فقط، مثل app.alrmh.qa.'],
+  invalid_secret_key: ["That doesn't look like a SADAD key. Copy it again, with no spaces.", 'لا يبدو هذا مفتاح سداد. انسخه مجددًا بدون مسافات.'],
+  same_keys: ['The test and live keys are the same. Check which one you copied.', 'المفتاحان التجريبي والفعلي متطابقان. تحقق مما نسخته.'],
+  live_not_ready: ['To use live, save the merchant ID, website domain and live key.', 'لاستخدام الفعلي احفظ رقم التاجر ونطاق الموقع والمفتاح الفعلي.'],
+  secrets_not_ready: ['Add SETTINGS_KEY on Railway before saving keys.', 'أضف SETTINGS_KEY في Railway قبل حفظ المفاتيح.'],
   invalid_language: ['Choose Arabic or English.', 'اختر العربية أو الإنجليزية.'],
 };
 

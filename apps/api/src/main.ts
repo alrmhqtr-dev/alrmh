@@ -29,6 +29,7 @@ import { InventoryController } from './modules/inventory.controller.js';
 import { PurchasesController } from './modules/purchases.controller.js';
 import { ReportsController } from './modules/reports.controller.js';
 import { BusinessController } from './modules/business.controller.js';
+import { PaymentsController } from './modules/payments.controller.js';
 import { ErrorFilter } from './errors.js';
 
 @Controller()
@@ -68,6 +69,7 @@ class HealthController {
     PurchasesController,
     ReportsController,
     BusinessController,
+    PaymentsController,
   ],
 })
 class AppModule {}

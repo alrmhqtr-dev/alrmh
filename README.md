@@ -105,7 +105,7 @@ Staff sign in with email and password. The first owner is created from `ADMIN_EM
 | Area | Now | To go live |
 | --- | --- | --- |
 | SMS login | Fixed preview code | Set `OTP_MODE=sms` and plug the Qatar SMS provider into `sendSms` in `apps/api/src/modules/auth.controller.ts`. Until then SMS mode refuses to issue codes |
-| Payment | Test SADAD page (only reachable while `PAYMENT_MODE=mock`) | SADAD merchant credentials and callback verification; set `PAYMENT_MODE=sadad` |
+| Payment | Test SADAD page (only reachable while `PAYMENT_MODE=mock`) | Merchant ID and keys are entered in the admin (Settings > Online payments, encrypted with `SETTINGS_KEY`). Still to write: the payment request and callback verification; then set `PAYMENT_MODE=sadad` |
 | Push notifications | Web Push for the installed app (Android, and iPhone once added to the Home Screen), when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set | Expo push tokens + FCM/APNs for the native builds |
 | Native apps | PWA only | EAS builds from `apps/mobile/eas.json` once the Apple and Google accounts exist |
 | Product images | Uploaded per product in the admin (Catalogue > Products) and kept in the database; products without one show a placeholder | The client's photos. Move to object storage if the catalogue grows into the hundreds |

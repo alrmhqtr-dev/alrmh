@@ -5,7 +5,7 @@ import { setLang, type Lang } from './i18n';
 
 export type Role = string;
 /** What a role allows; '*' is everything (owner). */
-export type Perm = 'workshop' | 'pos' | 'pos.discount' | 'returns' | 'manage' | 'products' | 'purchases' | 'contacts' | 'expenses' | 'reports' | 'audit' | 'staff';
+export type Perm = 'workshop' | 'pos' | 'pos.discount' | 'returns' | 'manage' | 'products' | 'purchases' | 'contacts' | 'expenses' | 'reports' | 'audit' | 'staff' | 'payments';
 export type Staff = { id: string; email: string; name: string; role: Role; branch_id: string | null; permissions: string[]; language: Lang; role_en?: string; role_ar?: string };
 
 type Ctx = {

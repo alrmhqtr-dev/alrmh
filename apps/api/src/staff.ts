@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   'expenses', // record expenses
   'reports', // reports and exports
   'audit', // activity log
+  'payments', // SADAD merchant details and keys
   'staff', // users and roles
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -82,6 +83,7 @@ export const ExpensesGuard = staffGuard('expenses');
 export const ReportsGuard = staffGuard('reports');
 export const ReturnsGuard = staffGuard('returns');
 export const AuditGuard = staffGuard('audit');
+export const PaymentsGuard = staffGuard('payments');
 
 export const CurrentStaff = createParamDecorator((_: unknown, ctx: ExecutionContext): StaffUser => ctx.switchToHttp().getRequest().staff);
 

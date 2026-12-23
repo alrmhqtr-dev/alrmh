@@ -72,7 +72,7 @@ PAGES = ["/", "/pos", "/sales", "/sales?payment=due", "/drafts", "/quotations", 
          "/stock/transfers", "/suggestions", "/catalogue", "/brands", "/units", "/variations", "/warranties", "/purchases", "/purchases/new", "/suppliers", "/customers", "/customer-groups",
          "/expenses", "/expense-categories", "/tailor", "/tailor/measurements", "/factory", "/factory/photos", "/orders", "/appointments", "/import", "/m/products", "/m/sales",
          "/settings/company", "/settings/invoice", "/settings/barcode", "/settings/pos", "/printing", "/whatsapp", "/tax-rates"]
-OWNER_ONLY = ["/reports", "/reports/sales", "/reports?r=products", "/roles", "/staff", "/audit"]
+OWNER_ONLY = ["/reports", "/reports/sales", "/reports?r=products", "/roles", "/staff", "/audit", "/settings/payments"]
 
 
 def login(page, email, password):
